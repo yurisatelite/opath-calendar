@@ -20,6 +20,12 @@ test('Foundry bootstrap and template render both calendars, GM controls and safe
   const source = await readFile(new URL('../templates/calendar.hbs', import.meta.url), 'utf8');
   const template = Handlebars.compile(source);
   let html = template(await f.app._prepareContext());
+  assert.ok(!html.includes('class="opath-tabs"'));
+  assert.ok(html.includes('class="opath-settings-trigger"'));
+  assert.ok(html.includes('Calendário da campanha'));
+  assert.ok(html.includes('class="opath-diary-launch"'));
+  const initialContext=await f.app._prepareContext();
+  assert.equal(initialContext.seasons.length,4);assert.equal(initialContext.seasons.filter(s=>s.active).length,1);
   assert.equal((html.match(/data-day=/g) ?? []).length, 240);
   assert.ok(html.includes('Segredo da Mestra'));
   assert.ok(html.includes('data-date-form'));
@@ -55,6 +61,7 @@ test('Foundry bootstrap and template render both calendars, GM controls and safe
   assert.equal(f.game.time.worldTime, before);
   f.game.user=f.game.users.get('alice');
   html = template(await f.app._prepareContext());
+  assert.ok(!html.includes('class="opath-settings-trigger"'));
   assert.ok(!html.includes('Segredo da Mestra'));
   assert.ok(html.includes('Viagem da guilda'));
   assert.ok(api.getDayRecords().every(record=>!Object.hasOwn(record,'description')&&!Object.hasOwn(record,'links')));
@@ -96,6 +103,43 @@ test('Foundry bootstrap and template render both calendars, GM controls and safe
   assert.ok(html.includes('QUEDAÇO nativo'));
   f.game.user=f.game.users.get('alice');html=template(await f.app._prepareContext());
   assert.ok(!html.includes('data-light-form'));assert.ok(!html.includes('data-time-form'));
+  await assert.rejects(api.setPlayerTimeVisibility(false),/Mestra/);
+  f.game.user=f.game.users.get('gm');
+  const beforeHiding=f.game.time.worldTime;
+  await api.setPlayerTimeVisibility(false);
+  html=template(await f.app._prepareContext());
+  assert.ok(html.includes('Revelar data e hora aos jogadores'));
+  assert.equal(api.canSeeCampaignTime(),true);
+  f.game.user=f.game.users.get('alice');
+  for(const tab of ['calendar','clock','reader','journal']){
+    f.app.tab=tab;const hidden=await f.app._prepareContext();html=template(hidden);
+    assert.ok(html.includes('Data e hora ocultadas pela Mestra.'));
+    assert.ok(!html.includes('data-day='));assert.ok(!html.includes(hidden.currentLabel));assert.ok(!html.includes(hidden.currentTime));
+    assert.ok(!html.includes('data-action-local="time-visibility"'));
+    assert.ok(html.includes('Meus registros'));
+  }
+  f.game.user=f.game.users.get('gm');await api.setPlayerTimeVisibility(true);
+  f.game.user=f.game.users.get('alice');f.app.tab='calendar';html=template(await f.app._prepareContext());
+  assert.ok(html.includes('data-day='));assert.equal(f.game.time.worldTime,beforeHiding);
+  f.game.user=f.game.users.get('gm');
+  const timeBeforeSeasons=f.game.time.worldTime;
+  for(const offset of [0,2]){
+    await f.game.settings.set('quedaco-calendario','seasonOffset',offset);
+    for(const absoluteDay of [0,119,120,239,240,359,360,479,480,-1,-120,-121]){
+      f.game.time.worldTime=absoluteDay*86400;
+      for(const mode of ['lunar','solar']){
+        await f.game.settings.set('quedaco-calendario','mode',mode);
+        const c=await f.app._prepareContext();
+        assert.equal(c.seasonDay,((absoluteDay%120)+120)%120+1);
+        assert.equal(c.seasons.filter(s=>s.active).length,1);
+        assert.equal(c.seasons.find(s=>s.active).name,c.current.season);
+        assert.equal(c.seasons.map(s=>s.name).length,new Set(c.seasons.map(s=>s.name)).size);
+      }
+    }
+  }
+  f.game.time.worldTime=timeBeforeSeasons;
+  const preservedDraft=f.app.draft;f.app.tab='clock';api.open();
+  assert.equal(f.app.tab,'calendar');assert.equal(f.app.draft,preservedDraft);
 });
 
 test('manifest ships runtime files without requiring SmallTime', async () => {

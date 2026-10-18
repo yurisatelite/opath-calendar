@@ -1,104 +1,298 @@
-.opath-calendar {--opath-accent:#cf565d; --opath-blue:#56a9c3; --opath-line:rgba(128,128,128,.3);}
-.opath-calendar .window-content {padding:0; overflow:auto;}
-.opath-body {padding:20px; color:var(--color-text-primary);}
-.opath-header {display:flex; gap:20px; justify-content:space-between; border-bottom:2px solid var(--opath-accent); margin-bottom:12px;}
-.opath-header h2 {font-size:22px; margin:5px 0; border:0;}
-.opath-kicker {color:var(--opath-accent); letter-spacing:3px; font-weight:700; margin:0;}
-.opath-status {display:flex; flex-direction:column; font-size:12px; gap:8px; padding-top:12px; max-width:220px;}
-.opath-toolbar,.opath-time-controls,.opath-buttons {display:flex; align-items:center; gap:8px; margin:10px 0; flex-wrap:wrap;}
-.opath-toolbar button,.opath-time-controls button,.opath-buttons button {width:auto; min-width:32px;}
-.opath-toolbar select {width:auto;}
-.opath-layout {display:grid; grid-template-columns:minmax(0,1fr) 290px; gap:20px; align-items:start;}
-.opath-year {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px;}
-.opath-cycle {border:1px solid var(--opath-line); border-radius:8px; overflow:hidden;}
-.opath-cycle h3 {background:var(--opath-accent); color:white; padding:9px; margin:0; border:0; font-size:14px;}
-.opath-days {display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:3px; padding:6px;}
-.opath-days abbr {text-align:center; text-decoration:none; font-size:11px; font-weight:bold; padding:4px 0;}
-.opath-day {position:relative; display:flex; flex-direction:column; align-items:center; line-height:1.2; min-height:64px; width:100%; margin:0; padding:5px 1px; border:1px solid transparent; background:transparent; border-radius:4px;}
-.opath-day:hover,.opath-day.is-selected {background:rgba(86,169,195,.12);}
-.opath-calendar .opath-day {outline:none;box-shadow:none;}
-.opath-calendar .opath-day:not(.is-today) {outline:none!important;box-shadow:none!important;}
-.opath-calendar .opath-day.is-today {outline:2px solid var(--opath-blue)!important;outline-offset:-2px;font-weight:700;}
-.opath-day.is-festival {border-bottom:3px solid #fff;}
-.opath-day-number {font-size:16px;font-weight:700;}
-.opath-moon-pair {display:flex; gap:5px; font-size:23px;line-height:1.1;}
-.opath-moon-icon {display:inline-block;width:24px;height:24px;min-width:24px;min-height:24px;flex:0 0 24px;vertical-align:middle;overflow:visible;}
-.opath-moon-details p {display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
-.opath-moon-details .opath-moon-icon {width:28px;height:28px;flex-basis:28px;}
-.opath-note-dot {position:absolute; right:3px; bottom:1px; color:var(--opath-blue);}
-.opath-details {border-left:1px solid var(--opath-line); padding-left:15px;}
-.opath-details h3 {border:0; font-size:16px;}
-.opath-event {padding:10px 0; border-bottom:1px solid var(--opath-line);}
-.opath-event p {white-space:pre-wrap; overflow-wrap:anywhere; font-size:13px;}
-.opath-form {display:flex; flex-direction:column; gap:9px; margin-top:18px; border-top:1px solid var(--opath-line); padding-top:12px;}
-.opath-form label {display:flex; flex-direction:column; gap:4px; font-size:12px;}
-.opath-form input,.opath-form select,.opath-form textarea {width:100%;}
-.opath-form .opath-checkbox {flex-direction:row; align-items:center;}
-.opath-checkbox input {width:auto;}
-.opath-muted {font-size:12px; opacity:.75;}
-.opath-private {font-size:11px; color:var(--opath-accent);}
-.opath-paper {position:absolute;bottom:2px;right:1px;font-size:13px;}
-.opath-paper.is-public {filter:drop-shadow(0 0 2px var(--opath-blue));}
-.opath-tabs,.opath-journal-toolbar,.opath-filters {display:flex;gap:10px;flex-wrap:wrap;margin:12px 0;}
-.opath-tabs button,.opath-journal-toolbar button {width:auto;}
-.opath-filters label {display:flex;flex:1;flex-direction:column;gap:4px;font-size:12px;}
-.opath-toolbar form {display:flex;gap:5px;align-items:center;}
-.opath-toolbar form label {display:flex;gap:6px;align-items:center;}
-.opath-toolbar form input {width:80px;}
-.opath-toolbar select {max-width:230px;}
-.opath-title-link {text-align:left;border:0;background:transparent;color:var(--opath-blue);text-decoration:underline;white-space:normal;height:auto;padding:3px 0;width:100%;font-weight:700;}
-.opath-holiday-title {color:var(--opath-accent);}
-.opath-journal-layout {display:grid;grid-template-columns:300px minmax(0,1fr);gap:25px;}
-.opath-editor .opath-form {margin-top:0;border-top:0;}
-.opath-editor textarea {min-height:220px;}
-.opath-attached {display:flex;justify-content:space-between;gap:8px;align-items:center;}
-.opath-attached button {width:auto;}
-.opath-read-record {padding:18px;margin:12px 0;border:1px solid var(--opath-line);border-radius:8px;}
-.opath-read-record img {max-width:100%;max-height:600px;object-fit:contain;}
-.opath-reader-text {white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;}
-.opath-moon-details span {font-size:20px;}
-.opath-body footer {margin-top:20px; padding-top:12px; border-top:1px solid var(--opath-line);}
-.opath-compact-moons {display:flex;align-items:center;justify-content:center;gap:8px;margin-top:3px;}
-.opath-header {margin-bottom:8px;}
-.opath-header p {margin:6px 0 10px;}
-.opath-tabs {gap:6px;margin:8px 0;}
-.opath-tabs [aria-current="page"] {border-bottom:2px solid var(--opath-accent);}
-.opath-toolbar {gap:6px;justify-content:flex-start;}
-.opath-filter-details {margin:8px 0 14px;font-size:12px;}
-.opath-filter-details summary,.opath-advanced summary {cursor:pointer;padding:8px 0;}
-.opath-filters {align-items:end;}
-.opath-details {position:sticky;top:0;}
-.opath-details h4 {font-size:14px;margin:18px 0 8px;}
-.opath-moon-details p {margin:8px 0;font-size:12px;}
-.opath-moon-details span {font-size:15px;}
-.opath-clock-settings {max-width:750px;}
-.opath-inline-form {display:flex;gap:8px;align-items:end;flex-wrap:wrap;}
-.opath-inline-form label {display:flex;flex-direction:column;gap:5px;}
-.opath-inline-form button,.opath-clock-settings button {width:auto;}
-.opath-light-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
-#quedaco-clock-panel {position:fixed;z-index:50;width:200px;box-sizing:border-box;background:#22232bd9;color:#f5f0e8;border:1px solid #6c5863;border-radius:5px;box-shadow:0 2px 6px #0005;font:11px/1.35 Arial,sans-serif;}
-#quedaco-clock-panel button {box-sizing:border-box;color:inherit;cursor:pointer;margin:0;border:0;box-shadow:none;background:transparent;height:auto;min-height:0;line-height:1.2;padding:2px;}
-#quedaco-clock-panel button:hover {background:#ffffff18;}
-.quedaco-clock-tools {display:flex;justify-content:flex-end;height:15px;}
-#quedaco-clock-panel .quedaco-clock-tools button {width:22px;font-size:12px;}
-#quedaco-clock-panel [data-clock-grip] {margin-right:auto;cursor:move;touch-action:none;}
-#quedaco-clock-panel .quedaco-clock-date {display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;padding:4px 7px;border-bottom:1px solid #cf565d;}
-.quedaco-clock-date>span:first-child {flex:1;}
-.quedaco-clock-date .opath-compact-moons {margin:0;gap:4px;}
-.quedaco-clock-date .opath-moon-icon {width:20px;height:20px;min-width:20px;min-height:20px;flex-basis:20px;}
-.quedaco-sky {position:relative;height:24px;overflow:hidden;}
-.quedaco-sky input[type=range] {position:absolute;inset:0;width:100%;height:24px;margin:0;padding:0;appearance:none;background:transparent;border:0;cursor:ew-resize;opacity:1;}
-.quedaco-sky input[type=range]::-webkit-slider-runnable-track {background:transparent;height:24px;}
-.quedaco-sky input[type=range]::-webkit-slider-thumb {appearance:none;background:transparent;width:20px;height:24px;border:0;box-shadow:none;}
-.quedaco-sky input[type=range]::-moz-range-track {background:transparent;}
-.quedaco-sky input[type=range]::-moz-range-thumb {background:transparent;border:0;width:20px;}
-.quedaco-sky input:disabled {cursor:default;}
-.quedaco-sun {position:absolute;pointer-events:none;left:clamp(10px,var(--sun-position),calc(100% - 10px));top:1px;transform:translateX(-50%);font-size:22px;color:#fff09c;text-shadow:0 0 6px #fff800;line-height:22px;}
-.quedaco-sun.is-night {color:#e2e8f6;text-shadow:0 0 3px #eee;}
-.quedaco-clock-buttons {display:flex;align-items:center;justify-content:center;height:25px;}
-#quedaco-clock-panel .quedaco-clock-buttons button {width:27px;font-size:17px;}
-#quedaco-clock-panel [data-clock-time] {flex:1;font-size:11px;font-weight:bold;}
-#quedaco-clock-panel.is-crowded {width:100px!important;}
-#quedaco-clock-panel.is-crowded .quedaco-native-clock,#quedaco-clock-panel.is-crowded .opath-compact-moons {display:none;}
-@media(max-width:760px) {.opath-layout,.opath-journal-layout {grid-template-columns:1fr;} .opath-details {border-left:0;padding-left:0;} .opath-header {flex-direction:column;gap:0;} .opath-toolbar select {margin-left:0;}}
-@media(max-width:560px) {.opath-year {grid-template-columns:1fr;} .opath-body {padding:12px;} .opath-filters {flex-direction:column;align-items:stretch;} .opath-light-grid {grid-template-columns:1fr;} .opath-details {position:static;} .opath-header h2 {font-size:18px;}}
+/* QUEDAÇO calendar window — Foundry VTT 13 / ApplicationV2. */
+.opath-calendar {
+  --opath-accent: #cf565d;
+  --opath-blue: #56a9c3;
+  --opath-line: rgba(128, 128, 128, .3);
+  --opath-gap: 12px;
+  container: opath-calendar / inline-size;
+  min-width: 0;
+  min-height: 0;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 16px);
+}
+.opath-calendar .window-content {
+  padding: 0;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+.opath-calendar .opath-body {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 16px;
+  color: var(--color-text-primary, #eee6d9);
+}
+.opath-calendar .opath-body *,
+.opath-calendar .opath-body *::before,
+.opath-calendar .opath-body *::after { box-sizing: border-box; }
+.opath-calendar .opath-body :is(section, article, aside, form, fieldset, nav, div, label) { min-width: 0; }
+.opath-calendar .opath-body :is(h2, h3, h4, p, legend, summary, label, span) { overflow-wrap: anywhere; }
+.opath-calendar .opath-body :is(h2, h3, h4) { border: 0; }
+.opath-calendar .opath-body :is(h3, h4) { margin: 0 0 8px; }
+.opath-calendar .opath-body p { margin: 0 0 8px; }
+.opath-calendar .opath-body button {
+  width: fit-content;
+  max-width: 100%;
+  min-width: 0;
+  height: auto;
+  min-height: 30px;
+  flex: 0 1 auto;
+  margin: 0;
+  padding: 5px 9px;
+  line-height: 1.35;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.opath-calendar .opath-body button:focus-visible { outline: 2px solid var(--opath-blue); outline-offset: 2px; }
+.opath-calendar .opath-body :where(input:not([type=checkbox]):not([type=radio]), select, textarea) {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.opath-calendar .opath-body textarea { resize: vertical; }
+
+/* Header, navigation and compact action groups. */
+.opath-calendar .opath-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--opath-gap);
+  border-bottom: 2px solid var(--opath-accent);
+  margin-bottom: 8px;
+}
+.opath-calendar .opath-header h2 { font-size: 22px; margin: 0 0 6px; }
+.opath-calendar .opath-header p { margin: 0 0 10px; }
+.opath-calendar .opath-body .opath-settings-trigger { display: inline-flex; align-items: center; gap: 6px; align-self: start; white-space: nowrap; }
+.opath-calendar :is(.opath-workspace-toolbar, .opath-workspace-heading, .opath-workspace-actions) { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.opath-calendar .opath-workspace-toolbar { justify-content: space-between; gap: 12px; margin: 12px 0 16px; }
+.opath-calendar .opath-workspace-heading h3 { margin: 0; font-size: 16px; }
+.opath-calendar .opath-body .opath-diary-launch { display: inline-flex; align-items: center; gap: 8px; border-color: var(--opath-blue); background: rgba(86, 169, 195, .08); }
+.opath-calendar .opath-body :is(.opath-integration-link, .opath-back-link) { min-height: 28px; border: 0; background: transparent; padding: 4px 0; text-decoration: underline; text-underline-offset: 3px; }
+.opath-calendar .opath-body .opath-integration-link { font-size: 12px; color: var(--color-text-secondary, inherit); }
+.opath-calendar .opath-body .opath-back-link { color: var(--opath-blue); }
+.opath-calendar :is(.opath-toolbar, .opath-time-controls, .opath-buttons, .opath-journal-toolbar, .opath-inline-form) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0;
+}
+.opath-calendar .opath-toolbar form { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 0; }
+.opath-calendar .opath-toolbar form label { display: flex; flex: 0 0 auto; align-items: center; gap: 6px; white-space: nowrap; }
+.opath-calendar .opath-toolbar form input { width: 80px; }
+.opath-calendar .opath-toolbar select { width: auto; max-width: min(230px, 100%); }
+.opath-calendar .opath-inline-form { align-items: end; }
+.opath-calendar .opath-inline-form label { display: grid; gap: 4px; }
+
+/* The campaign's season is context, not another navigation tab. */
+.opath-calendar .opath-seasons { display: grid; gap: 8px; margin: 0 0 16px; }
+.opath-calendar .opath-season-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 12px; }
+.opath-calendar .opath-season-heading h3 { margin: 0; font-size: 14px; }
+.opath-calendar .opath-season-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.opath-calendar .opath-season { display: grid; align-content: start; gap: 4px; padding: 8px 10px; border: 1px solid var(--opath-line); border-radius: 5px; }
+.opath-calendar .opath-season.is-current { border-color: var(--opath-blue); background: rgba(86, 169, 195, .12); }
+.opath-calendar .opath-season-name { display: flex; gap: 6px; align-items: center; font-size: 13px; }
+.opath-calendar .opath-season-caption { font-size: 12px; }
+.opath-calendar .opath-seasons progress { display: block; width: 100%; height: 4px; border: 0; border-radius: 2px; appearance: none; accent-color: var(--opath-blue); background: var(--opath-line); }
+.opath-calendar .opath-seasons progress::-webkit-progress-bar { background: var(--opath-line); border-radius: 2px; }
+.opath-calendar .opath-seasons progress::-webkit-progress-value { background: var(--opath-blue); border-radius: 2px; }
+.opath-calendar .opath-seasons progress::-moz-progress-bar { background: var(--opath-blue); border-radius: 2px; }
+.opath-calendar .opath-seasons p { margin: 0; }
+
+/* Filters and window-width-responsive layouts (not viewport breakpoints). */
+.opath-calendar .opath-filter-details { margin: 8px 0 16px; font-size: 12px; }
+.opath-calendar :is(.opath-filter-details, .opath-advanced) > summary { cursor: pointer; padding: 8px 0; }
+.opath-calendar .opath-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+  align-items: end;
+  gap: var(--opath-gap);
+  margin: 8px 0;
+}
+.opath-calendar .opath-filters label { display: grid; gap: 4px; }
+.opath-calendar :is(.opath-layout, .opath-journal-layout) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+.opath-calendar .opath-year { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.opath-calendar .opath-details { border-top: 1px solid var(--opath-line); padding-top: 16px; }
+.opath-calendar .opath-details h3 { font-size: 16px; }
+.opath-calendar .opath-details h4 { font-size: 14px; margin: 16px 0 8px; }
+.opath-calendar .opath-record-list { border-bottom: 1px solid var(--opath-line); padding-bottom: 16px; }
+
+/* Calendar tiles: only today's outline, holidays retain the white lower bar. */
+.opath-calendar .opath-cycle { border: 1px solid var(--opath-line); border-radius: 8px; overflow: hidden; }
+.opath-calendar .opath-cycle h3 { background: var(--opath-accent); color: #fff; padding: 9px; margin: 0; font-size: 14px; }
+.opath-calendar .opath-days { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; padding: 6px; }
+.opath-calendar .opath-days abbr { text-align: center; text-decoration: none; font-size: 11px; font-weight: bold; padding: 4px 0; }
+.opath-calendar .opath-body .opath-day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-height: 68px;
+  padding: 5px 1px;
+  border: 1px solid transparent;
+  background: transparent;
+  border-radius: 4px;
+  line-height: 1.2;
+  outline: none;
+  box-shadow: none;
+}
+.opath-calendar .opath-body .opath-day:is(:hover, .is-selected) { background: rgba(86, 169, 195, .12); }
+.opath-calendar .opath-body .opath-day.is-today { outline: 2px solid var(--opath-blue); outline-offset: -2px; font-weight: 700; }
+.opath-calendar .opath-body .opath-day:focus-visible { box-shadow: inset 0 0 0 2px var(--opath-blue); }
+.opath-calendar .opath-body .opath-day.is-festival { border-bottom: 3px solid #fff; }
+.opath-calendar .opath-day-number { font-size: 16px; font-weight: 700; }
+.opath-calendar .opath-moon-pair { display: flex; flex: 0 0 auto; gap: 4px; align-items: center; }
+:is(.opath-calendar, #quedaco-clock-panel) .opath-moon-icon {
+  display: inline-block;
+  width: var(--opath-moon-size, 24px);
+  height: var(--opath-moon-size, 24px);
+  min-width: var(--opath-moon-size, 24px);
+  min-height: var(--opath-moon-size, 24px);
+  flex: 0 0 var(--opath-moon-size, 24px);
+  vertical-align: middle;
+  overflow: visible;
+}
+.opath-calendar .opath-moon-details p { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 8px 0; font-size: 12px; }
+.opath-calendar .opath-moon-details .opath-moon-icon { --opath-moon-size: 28px; }
+.opath-calendar .opath-moon-details span { font-size: 15px; }
+.opath-calendar .opath-paper { position: absolute; bottom: 2px; right: 2px; font-size: 13px; line-height: 1; pointer-events: none; }
+.opath-calendar .opath-paper.is-public { filter: drop-shadow(0 0 2px var(--opath-blue)); }
+
+/* Diary, attachments and content-sized links. */
+.opath-calendar .opath-event { display: grid; justify-items: start; gap: 6px; padding: 12px 0; border-bottom: 1px solid var(--opath-line); }
+.opath-calendar .opath-event p { margin: 0; white-space: pre-wrap; font-size: 13px; }
+.opath-calendar .opath-body .opath-title-link {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 0;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  color: var(--opath-blue);
+  text-decoration: underline;
+  padding: 3px 0;
+  font-weight: 700;
+}
+.opath-calendar .opath-body .opath-holiday-title { color: var(--opath-accent); }
+.opath-calendar .opath-form { display: grid; justify-items: start; gap: var(--opath-gap); margin: 16px 0 0; border-top: 1px solid var(--opath-line); padding-top: 12px; }
+.opath-calendar .opath-form > :is(label, fieldset, p, h3, h4, .opath-field-grid, .opath-field-actions, .opath-attached) { width: 100%; }
+.opath-calendar .opath-form label { display: grid; gap: 4px; font-size: 12px; }
+.opath-calendar .opath-field-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: var(--opath-gap); align-items: start; }
+.opath-calendar .opath-field-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+.opath-calendar .opath-field-actions > label { flex: 1 1 180px; }
+.opath-calendar .opath-form fieldset { min-inline-size: 0; margin: 0; padding: 10px; }
+.opath-calendar .opath-form legend { max-width: 100%; padding: 0 4px; white-space: normal; }
+.opath-calendar .opath-sharing-options { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.opath-calendar .opath-form .opath-checkbox { display: flex; align-items: start; gap: 6px; width: fit-content; max-width: 100%; }
+.opath-calendar .opath-checkbox input { width: auto; flex: 0 0 auto; margin-top: 2px; }
+.opath-calendar .opath-checkbox span { min-width: 0; }
+.opath-calendar .opath-editor .opath-form:first-child { margin-top: 0; border-top: 0; padding-top: 0; }
+.opath-calendar .opath-editor textarea { min-height: 220px; }
+.opath-calendar .opath-attached { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: start; }
+.opath-calendar .opath-attached > span { overflow-wrap: anywhere; }
+.opath-calendar .opath-day-edition { display: grid; gap: 16px; }
+.opath-calendar .opath-read-record { padding: 16px; margin: 0; border: 1px solid var(--opath-line); border-radius: 8px; }
+.opath-calendar .opath-read-record img { display: block; width: auto; max-width: 100%; max-height: 600px; object-fit: contain; margin: 12px 0; }
+.opath-calendar .opath-reader-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
+.opath-calendar .opath-muted { font-size: 12px; opacity: .8; }
+.opath-calendar .opath-body > footer { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--opath-line); }
+
+/* Lighting configuration. */
+.opath-calendar .opath-clock-settings { width: 100%; max-width: 750px; }
+.opath-calendar .opath-clock-settings > h3 { margin: 16px 0 8px; }
+.opath-calendar .opath-time-visibility { display: grid; justify-items: start; gap: 8px; padding: 12px 0; border-block: 1px solid var(--opath-line); margin: 12px 0; }
+.opath-calendar .opath-time-visibility p { margin: 0; }
+.opath-calendar .opath-light-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: var(--opath-gap); width: 100%; }
+
+/* Respond to resizing this ApplicationV2 window, even on a large desktop. */
+@container opath-calendar (min-width: 680px) {
+  .opath-calendar .opath-year { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .opath-calendar .opath-journal-layout { grid-template-columns: minmax(0, 250px) minmax(0, 1fr); }
+  .opath-calendar .opath-record-list { border-bottom: 0; border-right: 1px solid var(--opath-line); padding: 0 16px 0 0; }
+}
+@container opath-calendar (min-width: 960px) {
+  .opath-calendar .opath-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 280px); }
+  .opath-calendar .opath-details { border-top: 0; border-left: 1px solid var(--opath-line); padding: 0 0 0 16px; }
+}
+@container opath-calendar (max-width: 400px) {
+  .opath-calendar .opath-body { padding: 12px; }
+  .opath-calendar .opath-header h2 { font-size: 18px; }
+  .opath-calendar .opath-moon-pair { --opath-moon-size: 20px; }
+}
+@container opath-calendar (max-width: 600px) {
+  .opath-calendar .opath-season-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container opath-calendar (max-width: 520px) {
+  .opath-calendar .opath-settings-trigger span { display: none; }
+  .opath-calendar .opath-body .opath-settings-trigger { width: 32px; min-height: 32px; padding: 6px; justify-content: center; }
+}
+
+/* Independent compact clock: fixed only as an overlay, grid within the panel. */
+#quedaco-clock-panel {
+  position: fixed;
+  z-index: var(--quedaco-clock-z, 50);
+  width: var(--quedaco-panel-width, 200px);
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 16px);
+  overflow: auto;
+  box-sizing: border-box;
+  background: #22232bed;
+  color: #f5f0e8;
+  border: 1px solid #6c5863;
+  border-radius: 5px;
+  box-shadow: 0 2px 6px #0005;
+  font: 11px/1.35 Arial, sans-serif;
+}
+#quedaco-clock-panel * { box-sizing: border-box; min-width: 0; }
+#quedaco-clock-panel button {
+  color: inherit;
+  cursor: pointer;
+  margin: 0;
+  border: 0;
+  border-radius: 2px;
+  box-shadow: none;
+  background: transparent;
+  height: auto;
+  min-height: 22px;
+  max-width: 100%;
+  line-height: 1.25;
+  padding: 2px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#quedaco-clock-panel button:hover { background: #ffffff18; }
+#quedaco-clock-panel button:focus-visible { outline: 2px solid #56a9c3; outline-offset: -2px; }
+#quedaco-clock-panel .quedaco-clock-tools { display: grid; grid-template-columns: minmax(24px, 1fr) 24px 24px; align-items: center; }
+#quedaco-clock-panel .quedaco-clock-tools button { width: 24px; font-size: 12px; }
+#quedaco-clock-panel [data-clock-grip] { justify-self: start; cursor: move; touch-action: none; }
+#quedaco-clock-panel .quedaco-clock-date { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; width: 100%; padding: 4px 7px; border-bottom: 1px solid #cf565d; }
+:is(.opath-calendar, #quedaco-clock-panel) .opath-compact-moons { display: flex; align-items: center; justify-content: center; gap: 4px; }
+#quedaco-clock-panel .opath-compact-moons { --opath-moon-size: 20px; }
+#quedaco-clock-panel .quedaco-sky { position: relative; height: 24px; overflow: hidden; }
+#quedaco-clock-panel .quedaco-sky input[type=range] { position: absolute; inset: 0; width: 100%; height: 24px; margin: 0; padding: 0; appearance: none; background: transparent; border: 0; cursor: ew-resize; opacity: 1; }
+#quedaco-clock-panel .quedaco-sky input[type=range]::-webkit-slider-runnable-track { background: transparent; height: 24px; }
+#quedaco-clock-panel .quedaco-sky input[type=range]::-webkit-slider-thumb { appearance: none; background: transparent; width: 20px; height: 24px; border: 0; box-shadow: none; }
+#quedaco-clock-panel .quedaco-sky input[type=range]::-moz-range-track { background: transparent; }
+#quedaco-clock-panel .quedaco-sky input[type=range]::-moz-range-thumb { background: transparent; border: 0; width: 20px; }
+#quedaco-clock-panel .quedaco-sky input:disabled { cursor: default; }
+#quedaco-clock-panel .quedaco-sun { position: absolute; pointer-events: none; left: clamp(10px, var(--sun-position), calc(100% - 10px)); top: 1px; transform: translateX(-50%); font-size: 22px; color: #fff09c; text-shadow: 0 0 6px #fff800; line-height: 22px; }
+#quedaco-clock-panel .quedaco-sun.is-night { color: #e2e8f6; text-shadow: 0 0 3px #eee; }
+#quedaco-clock-panel .quedaco-clock-buttons { display: grid; grid-template-columns: 24px 24px minmax(0, 1fr) 24px 24px; align-items: center; min-height: 26px; }
+#quedaco-clock-panel .quedaco-clock-buttons button { width: 100%; font-size: 17px; }
+#quedaco-clock-panel .quedaco-clock-buttons:has(> :only-child) { grid-template-columns: minmax(0, 1fr); }
+#quedaco-clock-panel [data-clock-time] { font-size: 11px; font-weight: bold; }
+#quedaco-clock-panel.is-crowded { width: min(100px, calc(100vw - 16px)); }
+#quedaco-clock-panel.is-crowded .quedaco-clock-date { grid-template-columns: minmax(0, 1fr); }
+#quedaco-clock-panel.is-crowded :is(.quedaco-native-clock, .opath-compact-moons) { display: none; }
+@media (pointer: coarse) {
+  #quedaco-clock-panel button { min-height: 32px; }
+  #quedaco-clock-panel .quedaco-clock-tools { grid-template-columns: minmax(32px, 1fr) 32px 32px; }
+  #quedaco-clock-panel .quedaco-clock-tools button { width: 32px; }
+  #quedaco-clock-panel .quedaco-clock-buttons { grid-template-columns: 32px 32px minmax(0, 1fr) 32px 32px; }
+  #quedaco-clock-panel .quedaco-clock-buttons:has(> :only-child) { grid-template-columns: minmax(0, 1fr); }
+}

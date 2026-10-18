@@ -67,8 +67,16 @@ try{
   await page.evaluate(()=>{testGame.time.advance=originalAdvance;});
   await page.evaluate(()=>{testGame.user={id:'player',isGM:false};testPanel.update();});
   if(!await page.locator('[data-clock-slider]').isDisabled()||await page.locator('[data-clock-advance]').count())throw new Error('Player received time controls');
+  const timeBeforeHide=await page.evaluate(()=>testGame.time.worldTime);
+  await page.evaluate(async()=>{await testGame.settings.set('quedaco-calendario','playersSeeTime',false);testPanel.update();});
+  if(await page.locator('#quedaco-clock-panel').count())throw new Error('Player panel still visible while GM hides time');
+  await page.evaluate(()=>{testGame.user={id:'gm',isGM:true};testPanel.update();});
+  if(!await page.locator('#quedaco-clock-panel').count())throw new Error('GM lost clock visibility');
+  await page.evaluate(async()=>{await testGame.settings.set('quedaco-calendario','playersSeeTime',true);testGame.user={id:'player',isGM:false};testPanel.update();});
+  if(!await page.locator('#quedaco-clock-panel').count())throw new Error('Player panel did not return after reveal');
+  if(await page.evaluate(()=>testGame.time.worldTime)!==timeBeforeHide)throw new Error('Visibility changed the world clock');
   await page.evaluate(()=>{testGame.modules.set('smalltime',{active:true});testPanel.update();});
   if(await page.locator('[data-clock-slider]').count())throw new Error('Duplicate clock in SmallTime compatibility mode');
   if(errors.length)throw new Error(errors.join('\n'));
-  console.log('Native panel: live slider/daylight, hour button, player read-only, drag persistence, Nexus avoidance at 375px, SmallTime compatibility passed.');
+  console.log('Native panel: live slider/daylight, hour button, player read-only, GM hide/reveal without changing time, drag persistence, Nexus avoidance at 375px, SmallTime compatibility passed.');
 }finally{await browser.close();server.close();}

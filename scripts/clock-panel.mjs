@@ -2,6 +2,7 @@ import {MODULE_ID as ID} from './identity.mjs';
 import {moons,formatDate} from './calendar.mjs';
 import {escapeHTML} from './record-model.mjs';
 import {darknessAt} from './daylight.mjs';
+import {canSeeCampaignTime} from './time-visibility.mjs';
 export const halfHourMinute=minute=>Math.max(0,Math.min(1410,Math.round(minute/30)*30));
 
 export function avoidObstacles(preferred,size,obstacles,viewport) {
@@ -21,7 +22,7 @@ export function createClockPanel({game,clock,daylight,open,onError}) {
   function position(){
     if(!panel||dragging||scrubbing||settling)return;
     panel.classList.remove('is-crowded');
-    const width=Math.min(200,Math.max(0,innerWidth-16));panel.style.width=width+'px';
+    const width=Math.min(200,Math.max(0,innerWidth-16));panel.style.setProperty('--quedaco-panel-width',width+'px');
     const rect=panel.getBoundingClientRect(),saved=game.settings.get(ID,'panelPosition');
     const external=daylight.getClockStatus().engine==='smalltime'?document.getElementById('smalltime-app'):null;
     const anchor=external?.getBoundingClientRect();
@@ -50,6 +51,7 @@ export function createClockPanel({game,clock,daylight,open,onError}) {
     return writePromise;
   }
   function bind(){
+    panel.querySelectorAll('button[title]').forEach(button=>{if(!button.hasAttribute('aria-label'))button.setAttribute('aria-label',button.title);});
     panel.querySelector('[data-clock-open]').addEventListener('click',()=>open('calendar'));
     panel.querySelector('[data-clock-settings]').addEventListener('click',()=>open('clock'));
     panel.querySelector('[data-clock-reset]').addEventListener('click',()=>attempt(async()=>{await game.settings.set(ID,'panelPosition',{});position();}));
@@ -95,7 +97,7 @@ export function createClockPanel({game,clock,daylight,open,onError}) {
   }
   function update(){
     if(!document.body?.append)return;
-    if(game.settings.get(ID,'showClockPanel')===false){observer?.disconnect();resizeObserver?.disconnect();panel?.remove();panel=null;return;}
+    if(!canSeeCampaignTime(game)||game.settings.get(ID,'showClockPanel')===false){observer?.disconnect();resizeObserver?.disconnect();panel?.remove();panel=null;return;}
     const date=clock.getCurrentDate(),status=daylight.getClockStatus(),native=status.engine!=='smalltime';
     if(!panel){
       panel=document.createElement('section');panel.id='quedaco-clock-panel';panel.dataset.quedacoOverlay='';panel.setAttribute('aria-label','Relógio QUEDAÇO');document.body.append(panel);

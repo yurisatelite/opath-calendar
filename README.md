@@ -1,4 +1,30 @@
-# QUEDAÇO - Calendário — 0.4.1
+# QUEDAÇO - Calendário — 0.4.2
+
+### Novidades da versão 0.4.2
+
+Revisão responsiva de calendário, diário, formulários e relógio, mantendo Foundry 13.
+O Calendário é a tela principal, com botão próprio para **Meu diário** e atalho
+secundário para o **Jornal da Queda**, somente quando a integração estiver disponível.
+As quatro estações aparecem em uma faixa com a estação atual, dia e progresso dos
+120 dias, sem mudar a contagem existente. O Anel lunar cobre duas estações e o
+solar cobre as quatro. As trocas das cortes continuam nas datas já registradas.
+Na **engrenagem do topo direito**, a Mestra acessa relógio/iluminação e
+**Ocultar/Revelar data e hora aos jogadores**. Não são mais abas concorrentes.
+A opção também aparece nas configurações como **Mostrar data e hora aos jogadores**.
+Ocultar remove o painel e as telas de data/hora para jogadores, mantendo seu diário;
+revelar restaura a visualização sem alterar o tempo. A Mestra continua vendo tudo.
+Isso não apaga datas de Journals existentes nem controla relógios de outros módulos.
+O relógio interno do Foundry e as APIs de integração continuam funcionando: não é
+um recurso de sigilo contra consultas técnicas ao cliente.
+
+`npm test` executa os testes unitários/integrados. `npm run test:visual` executa a
+regressão de layout e as interações do relógio; requer Playwright disponível ou
+`QUEDACO_PLAYWRIGHT_DIR` apontando para a instalação. As capturas ficam em
+`../output/calendar-layout/`.
+
+Clima diário, FXMaster e a apresentação detalhada das estações por anel estão no
+planejamento e não fazem parte desta versão. A faixa atual destaca a estação da
+campanha e seu progresso, preservando a contagem lunar de 240 dias e solar de 480.
 
 Calendário, relógio nativo e diário de campanha para Foundry VTT 13. **SmallTime é opcional**.
 Integrações opcionais com **QUEDAÇO principal**, **QUEDAÇO - Jornal da Queda** e

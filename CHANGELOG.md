@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.4.2 — 18/10/2026 — Revisão visual, estações e visibilidade do tempo
+
+- Navegação reorganizada: Calendário é a área principal, diário é uma ferramenta própria, Jornal da Queda é somente atalho externo secundário. Configurações de relógio/iluminação ficam na engrenagem da Mestra no topo direito, sem abas equivalentes.
+- Faixa de Primavera/Verão/Outono/Inverno, estação atual e progresso de 1 a 120 dias, usando a contagem existente e a estação inicial configurada. Trocas das cortes e marcos não alterados; estações não são reveladas quando o tempo está oculto para jogadores.
+- Publicação inclui as melhorias de interface, faixa de estações e ocultação visual do tempo. Clima diário, efeitos FXMaster e apresentação sazonal detalhada por anel continuam planejados, não implementados nesta versão.
+- CSS consolidado e restrito ao módulo, sem regras duplicadas ou !important. Colunas respondem à largura da janela ApplicationV2, não apenas à tela.
+- Textos longos quebram dentro dos contêineres; links e ações ocupam apenas o necessário; formulários, anexos, checkboxes e seletores são alinhados e responsivos. Painel do dia não fica preso sobre formulários longos.
+- Relógio compacto usa grid interno e largura variável, permitindo recolhimento sem !important. Ações preservadas e botões com rótulos acessíveis.
+- Mestra pode ocultar/revelar data e hora dos jogadores na engrenagem do topo direito ou nas configurações. Diário continua disponível sem as datas na interface; Mestra mantém visão completa. Configuração padrão preserva o comportamento atual.
+- APIs novas: canSeeCampaignTime() e setPlayerTimeVisibility(boolean), esta última exclusiva da Mestra. Contrato v1 e capabilities anteriores mantidos.
+- ID `quedaco-calendario`, `contractVersion: 1`. Capabilities: `calendar`, `currentDate`, `currentTime`, `advanceTime`, `daylightControl`, `campaignDiary`, `moonPhases`, `holidays`, `timelines`, `placeNotes`. Métodos anteriores listados na versão 0.4.0 permanecem disponíveis, além das duas APIs de visibilidade acima.
+- Integrações opcionais preservadas: SmallTime, QUEDAÇO principal, Jornal da Queda e Explorador. Sem outros módulos: calendário, faixa de estações, relógio/iluminação nativos, diário, luas, feriados, linhas do tempo e ocultação visual continuam disponíveis.
+- Ocultação é visual: não apaga datas de Journals, não bloqueia o relógio interno do Foundry e não interfere em relógios de outros módulos.
+- Testes: 38 unitários/integrados, regressões de layout em temas claro/escuro e janelas de 320 a 1100px, além de interação com relógio e ocultar/revelar.
+
 ## 0.4.1 — 14/10/2026 — Arraste estável e iluminação simplificada
 
 - Painel manual não é mais repelido por áreas vazias dos contêineres de controles. Evita obstáculos automaticamente apenas antes de uma posição manual ou depois de ↺.

@@ -9,6 +9,7 @@ import {createDescriptor,findFamilyAPI} from './family-api.mjs';
 import {migrateLegacy} from './migration.mjs';
 import {createDaylight,DEFAULT_DAYLIGHT} from './daylight.mjs';
 import {createClockPanel} from './clock-panel.mjs';
+import {canSeeCampaignTime,setPlayerTimeVisibility} from './time-visibility.mjs';
 
 let clock,app,timelines,records,lastNotice,daylight,clockPanel;
 const getConfig=()=>({mode:game.settings.get(ID,'mode'),offsetDays:activeBranch(game.settings.get(ID,'timelines'),game.settings.get(ID,'offsetDays')).offsetDays,seasonOffset:game.settings.get(ID,'seasonOffset')});
@@ -22,6 +23,7 @@ function notifyHoliday(){
   const days=holidaysFor(date);if(days.length)ui.notifications.info('Feriado hoje: '+days.map(d=>d.name).join(' · '),{permanent:true});
 }
 function updateCompanion(){clockPanel?.update();}
+function openCalendar(){if(!app)return;app.captureDraft();app.tab='calendar';return app.render({force:true});}
 Hooks.once('init',()=>{
   const register=(key,data)=>game.settings.register(ID,key,{scope:'world',config:false,...data,onChange:()=>{
     if(app&&['mode','timelines'].includes(key)){app.viewYear=null;app.selectedDay=null;}
@@ -38,6 +40,7 @@ Hooks.once('init',()=>{
   register('daylight',{type:Object,default:DEFAULT_DAYLIGHT});
   register('showClockPanel',{name:'Mostrar painel compacto',type:Boolean,scope:'client',config:true,default:true});
   register('panelPosition',{type:Object,scope:'client',default:{}});
+  register('playersSeeTime',{name:'Mostrar data e hora aos jogadores',hint:'Oculta o relógio e as datas na interface do Calendário. A Mestra continua vendo tudo. Não altera o tempo, Journals salvos ou relógios de outros módulos.',type:Boolean,config:true,default:true});
 });
 Hooks.once('ready',async()=>{
   timelines=createTimelines(game,getConfig);
@@ -73,9 +76,12 @@ Hooks.once('ready',async()=>{
         })
       }));
       const draft=this.draft;
+      const timeVisible=canSeeCampaignTime(game);
       const players=Array.from(game.users).filter(u=>!u.isGM&&u.role>0);
       return {
-        isGM:game.user.isGM,current,currentLabel:formatDate(current),currentTime:[current.hour,current.minute,current.second].map(n=>String(n).padStart(2,'0')).join(':'),
+        isGM:game.user.isGM,timeVisible,playersSeeTime:game.settings.get(ID,'playersSeeTime')!==false,current,currentLabel:formatDate(current),currentTime:[current.hour,current.minute,current.second].map(n=>String(n).padStart(2,'0')).join(':'),
+        seasonDay:((current.absoluteDay%120)+120)%120+1,
+        seasons:Array.from({length:4},(_,position)=>{const index=(((getConfig().seasonOffset+position)%4)+4)%4;return {name:SEASONS[index],icon:['fa-seedling','fa-sun','fa-leaf','fa-snowflake'][index],active:index===current.seasonIndex};}),
         viewYear,modeLabel:current.mode==='lunar'?'Lunar · 240 dias':'Solar · 480 dias',lunarSelected:current.mode==='lunar'?'selected':'',solarSelected:current.mode==='solar'?'selected':'',
         cycles,weekdays:WEEKDAYS.map((name,i)=>({name,abbreviation:ABBREVIATIONS[i]})),selected,selectedLabel:formatDate(selected),moons:moons(selectedDay),holidays:holidaysFor(selected),
         events:atDay.map(e=>({...e,authorName:game.users.get(e.authorId)?.name??'Mestra',visibilityLabel:e.visibility==='public'?'Público':e.visibility==='shared'?'Compartilhado':'Privado'})),
@@ -83,9 +89,9 @@ Hooks.once('ready',async()=>{
         smalltime:clock.getSmallTimeStatus(),lighting:daylight.getClockStatus(),nativeClock:daylight.getClockStatus().engine==='native',clockOff:daylight.getClockStatus().engine==='off',darkLinked:daylight.getClockStatus().linked,branchName:timelines.getActive().name,
         branches:(timelines.getState()?.branches??[]).map(b=>({...b,selected:b.id===activeId()?'selected':''})),
         cycleOptions:Array.from({length:current.yearDays/15},(_,i)=>({value:i+1,label:(i+1)+' · '+CYCLES[i%16]+(i>=16?' · II':''),selected:selected.cycle===i+1?'selected':''})),
-        calendarTab:this.tab==='calendar',journalTab:this.tab==='journal',readerTab:this.tab==='reader',clockTab:this.tab==='clock',filtersOpen:this.filtersOpen,hasFilters:Object.values(this.filters).some(Boolean),trash:this.trash,reader:this.reader,
+        calendarTab:timeVisible&&this.tab==='calendar',journalTab:!timeVisible||this.tab==='journal',readerTab:timeVisible&&this.tab==='reader',clockTab:timeVisible&&this.tab==='clock',filtersOpen:this.filtersOpen,hasFilters:Object.values(this.filters).some(Boolean),trash:this.trash,reader:this.reader,
         draft,canEditDraft:!!draft,ownRecords:entries.filter(e=>e.canEdit&&!!e.archived===this.trash&&e.timelineId===activeId()).map(e=>({...e,dateLabel:formatDate(clock.worldTimeToDate((e.absoluteDay-getConfig().offsetDays)*DAY))})),
-        draftDate:draft?formatDate(clock.worldTimeToDate((draft.absoluteDay-getConfig().offsetDays)*DAY)):'',
+        draftDate:!timeVisible?'Data da campanha oculta':draft?formatDate(clock.worldTimeToDate((draft.absoluteDay-getConfig().offsetDays)*DAY)):'',
         privateSelected:draft?.visibility==='private'?'selected':'',sharedSelected:draft?.visibility==='shared'?'selected':'',publicSelected:draft?.visibility==='public'?'selected':'',
         repeatOnce:draft?.repeat==='once'?'selected':'',repeatLunar:draft?.repeat==='lunar'?'selected':'',repeatSolar:draft?.repeat==='solar'?'selected':'',
         players:players.map(u=>({id:u.id,name:u.name,checked:draft?.sharedWith?.includes(u.id)})),
@@ -154,6 +160,7 @@ Hooks.once('ready',async()=>{
         if(action==='calendar')this.tab='calendar';
         if(action==='journal')this.tab='journal';
         if(action==='clock')this.tab='clock';
+        if(action==='time-visibility')await setPlayerTimeVisibility(game,game.settings.get(ID,'playersSeeTime')===false);
         if(action==='clear-filters')this.filters={location:'',weather:'',author:''};
         if(action==='new')return this.newDraft();
         if(action==='trash'){this.trash=!this.trash;this.tab='journal';}
@@ -211,7 +218,7 @@ Hooks.once('ready',async()=>{
   app=new Calendar();
   clockPanel=createClockPanel({game,clock,daylight,open:tab=>{app.tab=tab;app.render({force:true});},onError:error=>ui.notifications.error(error.message)});
   const {sync,...daylightMethods}=daylight;
-  const methods={...clock,...daylightMethods,open:()=>app.render({force:true}),getMoonPhases:()=>moons(clock.getCurrentDate().absoluteDay),getHolidays:()=>holidaysFor(clock.getCurrentDate()),lunarAge,
+  const methods={...clock,...daylightMethods,canSeeCampaignTime:()=>canSeeCampaignTime(game),setPlayerTimeVisibility:visible=>setPlayerTimeVisibility(game,visible),open:openCalendar,getMoonPhases:()=>moons(clock.getCurrentDate().absoluteDay),getHolidays:()=>holidaysFor(clock.getCurrentDate()),lunarAge,
     getTimelines:()=>{
       const state=structuredClone(timelines.getState());
       return game.user.isGM?state:{activeId:activeId(),branches:[{id:activeId(),name:timelines.getActive().name}]};
@@ -233,7 +240,7 @@ Hooks.once('ready',async()=>{
   lastNotice=activeId()+':'+clock.getCurrentDate().absoluteDay;
   updateCompanion();guard(()=>daylight.sync());Hooks.callAll(ID+':ready',descriptor);Hooks.callAll('quedaco:register',descriptor);
 });
-Hooks.on('getSceneControlButtons',controls=>{if(controls.notes)controls.notes.tools[ID]={name:ID,title:'QUEDAÇO - Calendário',icon:'fas fa-calendar-days',button:true,onChange:()=>app?.render({force:true})};});
+Hooks.on('getSceneControlButtons',controls=>{if(controls.notes)controls.notes.tools[ID]={name:ID,title:'QUEDAÇO - Calendário',icon:'fas fa-calendar-days',button:true,onChange:openCalendar};});
 Hooks.on('updateWorldTime',()=>{refresh();notifyHoliday();if(daylight)guard(()=>daylight.sync());if(clock)Hooks.callAll(ID+':dateChanged',clock.getCurrentDate());});
 Hooks.on('renderSmallTimeApp',updateCompanion);
 Hooks.on('quedaco:register',refresh);

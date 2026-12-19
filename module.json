@@ -2,10 +2,10 @@
   "id": "quedaco-calendario",
   "title": "QUEDAÇO - Calendário",
   "description": "Calendário lunar e solar de Opath, luas, feriados e diário de campanha. Relógio nativo e iluminação opcional por cena, compatível com SmallTime.",
-  "version": "0.4.3",
+  "version": "0.4.4",
   "url": "https://github.com/yurisatelite/opath-calendar",
   "manifest": "https://github.com/yurisatelite/opath-calendar/releases/latest/download/quedaco-calendario.json",
-  "download": "https://github.com/yurisatelite/opath-calendar/releases/download/v0.4.3/quedaco-calendario.zip",
+  "download": "https://github.com/yurisatelite/opath-calendar/releases/download/v0.4.4/quedaco-calendario.zip",
   "authors": [
     {
       "name": "Yuri"
@@ -13,8 +13,8 @@
   ],
   "compatibility": {
     "minimum": "13",
-    "verified": "13",
-    "maximum": "13"
+    "verified": "14",
+    "maximum": "14"
   },
   "relationships": {
     "modules": [{"id":"smalltime","type":"module"},{"id":"quedaco","type":"module"},{"id":"quedaco-jornal-da-queda","type":"module"},{"id":"quedaco-explorador","type":"module"}],

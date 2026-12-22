@@ -1,6 +1,7 @@
 import {ID} from './timelines.mjs';
-import {normalizeRecord, recordOwnership, recordHTML} from './record-model.mjs';
+import {normalizeRecord, recordOwnership, recordHTML, escapeHTML} from './record-model.mjs';
 const QUERY=`${ID}.syncRecord`;
+export const GENERAL_NAME='Registros do Calendário';
 export function createRecords(game) {
   let queue=Promise.resolve();
   const users=() => Array.from(game.users);
@@ -8,6 +9,12 @@ export function createRecords(game) {
   const bookOwner=journalId => Object.entries(books()).find(([,id])=>id===journalId)?.[0];
   const isSource=page => !!bookOwner(page?.parent?.id) && !!page?.flags?.[ID]?.record;
   const isReadable=doc => doc?.testUserPermission?.(game.user,'OBSERVER');
+  const generalJournal=() => Array.from(game.journal).find(j=>j.flags[ID]?.generalJournal);
+  const generalPage=sourceUuid => Array.from(generalJournal()?.pages??[]).find(p=>p.flags[ID]?.sourceUuid===sourceUuid);
+  /** Um só jornal para todos; cada página abre apenas para quem o autor liberou. */
+  async function ensureGeneral() {
+    return generalJournal()??JournalEntry.create({name:GENERAL_NAME,ownership:{default:2},flags:{[ID]:{generalJournal:true}}});
+  }
   function canEdit(page,user=game.user) {return isSource(page)&&(user.isGM||bookOwner(page.parent.id)===user.id);}
   function gmOnline() {return game.user.isGM || !!game.users.activeGM?.active;}
   async function sync(pageUuid) {
@@ -23,16 +30,20 @@ export function createRecords(game) {
       const doc=await fromUuid(link.uuid);
       if (!doc?.testUserPermission?.(author,'OBSERVER')) throw new Error('Referência sem permissão para o autor.');
     }
-    let mirror=Array.from(game.journal).find(j=>j.flags[ID]?.sourceUuid===pageUuid);
-    const visible=record.visibility!=='private'&&!record.archived;
-    if (!mirror&&!visible) return {ok:true,revision:record.revision};
-    if (!mirror) mirror=await JournalEntry.create({name:record.title,ownership:recordOwnership(record,users()),flags:{[ID]:{sourceUuid:pageUuid,record:{...record,authorId:author.id}}},pages:[{name:record.title,type:'text',text:{content:page.text.content,format:1}}]});
-    else {
-      // Explicit per-user values revoke earlier sharing as well as the default access.
-      await mirror.update({name:record.title,ownership:recordOwnership(record,users()),[`flags.${ID}.record`]:{...record,authorId:author.id}});
-      const first=mirror.pages.contents[0];
-      if (first) await first.update({name:record.title,'text.content':page.text.content});
+    // Até a 0.4.4 cada registro compartilhado virava um Journal solto: recolhe a cópia, sem apagar.
+    for(const old of Array.from(game.journal).filter(j=>j.flags[ID]?.sourceUuid===pageUuid&&!j.flags[ID].retired))
+      await old.update({ownership:Object.fromEntries([['default',0],...users().map(u=>[u.id,u.isGM?3:0])]),[`flags.${ID}.retired`]:true});
+    const copy=generalPage(pageUuid);
+    // Nota só da Mestra e registro na lixeira ficam fora do jornal geral.
+    if(record.archived||author.isGM&&record.visibility==='private') {
+      if(copy) await copy.parent.deleteEmbeddedDocuments('JournalEntryPage',[copy.id]);
+      return {ok:true,revision:record.revision};
     }
+    const ownership=recordOwnership(record,users());
+    if(!author.isGM) ownership[author.id]=2;
+    const content=`<p><em>Anotado por ${escapeHTML(author.name)}</em></p>${page.text.content}`,shared={...record,authorId:author.id};
+    if(copy) await copy.update({name:record.title,ownership,sort:record.absoluteDay,'text.content':content,[`flags.${ID}.record`]:shared});
+    else await (await ensureGeneral()).createEmbeddedDocuments('JournalEntryPage',[{name:record.title,type:'text',sort:record.absoluteDay,ownership,text:{content,format:1},flags:{[ID]:{sourceUuid:pageUuid,record:shared}}}]);
     return {ok:true,revision:record.revision};
   }
   function schedule(pageUuid) {
@@ -45,8 +56,14 @@ export function createRecords(game) {
     if(!gm?.active) throw new Error('Registro salvo. Conecte a Mestra para atualizar o compartilhamento.');
     return gm.query(QUERY,{pageUuid:page.uuid},{timeout:20000});
   }
+  /** Muda só quem pode ler; o texto do diário fica como está. */
+  async function setVisibility(uuid,changes) {
+    const page=await fromUuid(uuid),old=page?.flags?.[ID]?.record;
+    await page.update({[`flags.${ID}.record`]:{...old,...changes,revision:globalThis.crypto.randomUUID()}});
+    await synchronize(page);
+  }
   return {
-    canEdit,isSource,bookOwner,
+    canEdit,isSource,bookOwner,generalJournal,
     registerQuery:() => {CONFIG.queries[QUERY]=({pageUuid}) => schedule(pageUuid);},
     provision:async () => {
       if(!game.user.isGM) return;
@@ -57,6 +74,7 @@ export function createRecords(game) {
         mapping[user.id]=book.id;
       }
       await game.settings.set(ID,'diaryBooks',mapping);
+      await ensureGeneral();
       const gmBook=game.journal.get(mapping[game.user.id]);
       for(const journal of Array.from(game.journal)) {
         const old=journal.flags[ID]?.event;
@@ -78,8 +96,12 @@ export function createRecords(game) {
           if(record&&isReadable(page)) {sourceSeen.add(page.uuid);result.push({...record,title:page.name,uuid:page.uuid,authorId:bookOwner(journal.id),source:true,canEdit:canEdit(page)});}
         }
       }
+      for(const page of generalJournal()?.pages??[]) {
+        const {sourceUuid,record}=page.flags[ID]??{};
+        if(record&&!sourceSeen.has(sourceUuid)&&isReadable(page)) {sourceSeen.add(sourceUuid);result.push({...record,title:page.name,uuid:page.uuid,source:false,canEdit:false});}
+      }
       for(const journal of game.journal) {
-        if(!isReadable(journal)) continue;
+        if(!isReadable(journal)||journal.flags[ID]?.retired) continue;
         const sourceUuid=journal.flags[ID]?.sourceUuid;
         if(sourceUuid) {if(!sourceSeen.has(sourceUuid)&&journal.flags[ID].record) result.push({...journal.flags[ID].record,title:journal.name,uuid:journal.uuid,source:false,canEdit:false});}
         else if(journal.flags[ID]?.event&&!journal.flags[ID]?.migratedTo) {
@@ -88,6 +110,26 @@ export function createRecords(game) {
         }
       }
       return result;
+    },
+    /** Registros de outras pessoas que existem, mas não foram liberados: só autor e data. */
+    locked:() => {
+      const result=[];
+      for(const [authorId,journalId] of Object.entries(books())) {
+        if(game.users.get(authorId)?.isGM) continue;
+        for(const page of game.journal.get(journalId)?.pages??[]) {
+          const record=page.flags[ID]?.record;
+          if(!record||record.archived||isReadable(page)||isReadable(generalPage(page.uuid))) continue;
+          result.push({authorId,absoluteDay:record.absoluteDay,timelineId:record.timelineId,repeat:record.repeat??'once'});
+        }
+      }
+      return result;
+    },
+    release:async (uuid, released) => {
+      const page=await fromUuid(uuid);
+      if(!canEdit(page)) throw new Error('Você só pode liberar seus próprios registros.');
+      if(page.flags[ID].record.historicalKey) throw new Error('Históricos são exclusivos da Mestra.');
+      if(!gmOnline()) throw new Error('Conecte a Mestra para liberar ou recolher um registro.');
+      await setVisibility(uuid,{visibility:released?'public':'private'});
     },
     save:async (input, uuid=null) => {
       let existing=uuid?await fromUuid(uuid):null;
@@ -111,12 +153,11 @@ export function createRecords(game) {
       if(!canEdit(page)) throw new Error('Você só pode arquivar seus próprios registros.');
       const old=page.flags[ID].record;
       if(old.visibility!=='private'&&!gmOnline()) throw new Error('Conecte a Mestra para retirar o registro compartilhado.');
-      await page.update({[`flags.${ID}.record`]:{...old,archived,revision:globalThis.crypto.randomUUID()}});
-      await synchronize(page);
+      await setVisibility(uuid,{archived});
     },
     sync:schedule,
     open:async uuid => {
-      const doc=await fromUuid(uuid); if(!isReadable(doc)) throw new Error('Anotação indisponível para você.');
+      const doc=generalPage(uuid)??await fromUuid(uuid); if(!isReadable(doc)) throw new Error('Anotação indisponível para você.');
       if(doc.documentName==='JournalEntryPage') return doc.parent.sheet.render(true,{pageId:doc.id});
       return doc.sheet.render(true);
     }

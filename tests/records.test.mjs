@@ -18,7 +18,7 @@ test('private journals allow player records without a global Journal-create perm
 test('publication, selective sharing and revocation use read-only copies, retaining originals',async()=>{
   const f=await setup();f.game.user=f.game.users.get('alice');
   const uuid=await f.service.save(note({visibility:'public'}));
-  const source=await fromUuid(uuid),mirror=f.game.journal.find(j=>j.flags['quedaco-calendario']?.sourceUuid===uuid);
+  const source=await fromUuid(uuid),mirror=f.game.journal.find(j=>j.flags['quedaco-calendario']?.generalJournal).pages.find(p=>p.flags['quedaco-calendario'].sourceUuid===uuid);
   assert.equal(mirror.ownership.bob,2);assert.equal(mirror.ownership.carol,2);
   assert.equal(f.service.list().filter(r=>r.title==='A praça').length,1);
   await f.service.save(note({visibility:'shared',sharedWith:['bob']}),uuid);

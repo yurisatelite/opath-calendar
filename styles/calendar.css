@@ -132,7 +132,7 @@
   gap: 4px;
   width: 100%;
   min-height: 68px;
-  padding: 5px 1px;
+  padding: 16px 1px 4px;
   border: 1px solid transparent;
   background: transparent;
   border-radius: 4px;
@@ -159,8 +159,26 @@
 .opath-calendar .opath-moon-details p { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 8px 0; font-size: 12px; }
 .opath-calendar .opath-moon-details .opath-moon-icon { --opath-moon-size: 28px; }
 .opath-calendar .opath-moon-details span { font-size: 15px; }
-.opath-calendar .opath-paper { position: absolute; bottom: 2px; right: 2px; font-size: 13px; line-height: 1; pointer-events: none; }
-.opath-calendar .opath-paper.is-public { filter: drop-shadow(0 0 2px var(--opath-blue)); }
+/* Dot over the date: filled = readable record; hollow = someone wrote and has not released it. */
+.opath-calendar .opath-dot { position: absolute; top: 4px; left: 50%; width: 8px; height: 8px; transform: translateX(-50%); border: 2px solid var(--opath-accent); border-radius: 50%; background: var(--opath-accent); pointer-events: none; }
+.opath-calendar .opath-dot.is-locked { background: transparent; }
+
+/* Records at hand, beside the year. */
+.opath-calendar .opath-side-list { display: grid; align-content: start; gap: 16px; }
+.opath-calendar .opath-side-list h3 { font-size: 14px; }
+.opath-calendar .opath-body .opath-write { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; border-color: var(--opath-accent); }
+.opath-calendar .opath-side-row { display: grid; justify-items: start; gap: 4px; padding: 8px; border-bottom: 1px solid var(--opath-line); }
+.opath-calendar .opath-side-row.is-selected { background: rgba(86, 169, 195, .12); }
+.opath-calendar .opath-side-row .opath-buttons { margin: 4px 0; }
+.opath-calendar .opath-body .opath-goto { min-height: 0; padding: 0; border: 0; background: transparent; font-size: 12px; text-align: left; opacity: .8; }
+.opath-calendar .opath-chip { padding: 0 8px; border: 1px solid var(--opath-line); border-radius: 8px; font-size: 12px; }
+.opath-calendar .opath-locked { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+
+.opath-calendar .opath-image-field { display: grid; gap: 8px; width: 100%; }
+.opath-calendar .opath-dropzone { display: grid; justify-items: center; gap: 8px; padding: 16px; border: 1px dashed var(--opath-line); border-radius: 8px; text-align: center; }
+.opath-calendar .opath-dropzone:is(:hover, :focus-visible) { border-color: var(--opath-accent); }
+.opath-calendar .opath-dropzone img { max-width: 100%; max-height: 240px; border: 0; object-fit: contain; }
+.opath-calendar .opath-dropzone p { margin: 0; font-size: 12px; }
 
 /* Diary, attachments and content-sized links. */
 .opath-calendar .opath-event { display: grid; justify-items: start; gap: 6px; padding: 12px 0; border-bottom: 1px solid var(--opath-line); }
@@ -211,13 +229,16 @@
 
 /* Respond to resizing this ApplicationV2 window, even on a large desktop. */
 @container opath-calendar (min-width: 680px) {
-  .opath-calendar .opath-year { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .opath-calendar .opath-layout { grid-template-columns: minmax(0, 220px) minmax(0, 1fr); }
+  .opath-calendar .opath-year { grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); }
+  .opath-calendar .opath-details { grid-column: 1 / -1; }
+  .opath-calendar .opath-side-list { position: sticky; top: 16px; max-height: 70vh; overflow: auto; }
   .opath-calendar .opath-journal-layout { grid-template-columns: minmax(0, 250px) minmax(0, 1fr); }
   .opath-calendar .opath-record-list { border-bottom: 0; border-right: 1px solid var(--opath-line); padding: 0 16px 0 0; }
 }
 @container opath-calendar (min-width: 960px) {
-  .opath-calendar .opath-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 280px); }
-  .opath-calendar .opath-details { border-top: 0; border-left: 1px solid var(--opath-line); padding: 0 0 0 16px; }
+  .opath-calendar .opath-layout { grid-template-columns: minmax(0, 220px) minmax(0, 1fr) minmax(0, 260px); }
+  .opath-calendar .opath-details { grid-column: auto; border-top: 0; border-left: 1px solid var(--opath-line); padding: 0 0 0 16px; }
 }
 @container opath-calendar (max-width: 400px) {
   .opath-calendar .opath-body { padding: 12px; }

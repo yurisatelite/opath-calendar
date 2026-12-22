@@ -2,6 +2,7 @@ import {DAY,CYCLES,WEEKDAYS,ABBREVIATIONS,SEASONS,moons,holidaysFor,formatDate,l
 import {createClock} from './integration.mjs';
 import {ID,activeBranch,createTimelines} from './timelines.mjs';
 import {createRecords} from './records.mjs';
+import {createImages,imageFromDrop} from './images.mjs';
 import {matchesDay,escapeHTML,safeImage} from './record-model.mjs';
 import {HISTORY} from './history.mjs';
 import {newspaperJournals,openNewspaper,NEWSPAPER_ID} from './newspaper.mjs';
@@ -11,7 +12,7 @@ import {createDaylight,DEFAULT_DAYLIGHT} from './daylight.mjs';
 import {createClockPanel} from './clock-panel.mjs';
 import {canSeeCampaignTime,setPlayerTimeVisibility} from './time-visibility.mjs';
 
-let clock,app,timelines,records,lastNotice,daylight,clockPanel;
+let clock,app,timelines,records,images,lastNotice,daylight,clockPanel;
 const getConfig=()=>({mode:game.settings.get(ID,'mode'),offsetDays:activeBranch(game.settings.get(ID,'timelines'),game.settings.get(ID,'offsetDays')).offsetDays,seasonOffset:game.settings.get(ID,'seasonOffset')});
 const activeId=()=>timelines?.getActive().id??'main';
 function guard(action){return Promise.resolve().then(action).catch(error=>ui.notifications.error(error.message));}
@@ -46,10 +47,10 @@ Hooks.once('ready',async()=>{
   timelines=createTimelines(game,getConfig);
   clock=createClock(game,getConfig,timelines.calibrateOffset);
   daylight=createDaylight(game,clock,()=>game.scenes?.active??globalThis.canvas?.scene);
-  records=createRecords(game);records.registerQuery();
+  records=createRecords(game);records.registerQuery();images=createImages(game);images.registerQuery();
   const {ApplicationV2,HandlebarsApplicationMixin,DialogV2}=foundry.applications.api;
   class Calendar extends HandlebarsApplicationMixin(ApplicationV2){
-    static DEFAULT_OPTIONS={id:'opath-calendar-window',classes:['opath-calendar'],window:{title:'QUEDAÇO - Calendário',resizable:true},position:{width:Math.min(1100,(globalThis.innerWidth??1160)-32),height:Math.min(820,(globalThis.innerHeight??850)-40)}};
+    static DEFAULT_OPTIONS={id:'opath-calendar-window',classes:['opath-calendar'],window:{title:'QUEDAÇO - Calendário',resizable:true},position:{width:Math.min(1280,(globalThis.innerWidth??1320)-32),height:Math.min(820,(globalThis.innerHeight??850)-40)}};
     static PARTS={body:{template:'modules/quedaco-calendario/templates/calendar.hbs'}};
     viewYear=null;selectedDay=null;tab='calendar';draft=null;reader=[];trash=false;filtersOpen=false;
     filters={location:'',weather:'',author:''};
@@ -65,6 +66,11 @@ Hooks.once('ready',async()=>{
       const selected=clock.worldTimeToDate((selectedDay-getConfig().offsetDays)*DAY);
       const entries=records.list();
       const filtered=entries.filter(e=>(!this.filters.location||(e.location??'').toLowerCase().includes(this.filters.location.toLowerCase()))&&(!this.filters.weather||(e.weather??'').toLowerCase().includes(this.filters.weather.toLowerCase()))&&(!this.filters.author||e.authorId===this.filters.author));
+      // Não liberados: a pessoa vê quem anotou e em que dia, nada do conteúdo.
+      const locked=this.filters.location||this.filters.weather?[]:records.locked().filter(e=>!this.filters.author||e.authorId===this.filters.author);
+      const nameOf=id=>game.users.get(id)?.name??'Mestra';
+      const dateOf=day=>formatDate(clock.worldTimeToDate((day-getConfig().offsetDays)*DAY));
+      const visibilityLabel=e=>e.visibility==='public'?'Liberado para todos':e.visibility==='shared'?'Jogadores escolhidos':'Só autor e Mestra';
       const atDay=filtered.filter(e=>matchesDay(e,selectedDay,activeId()));
       const cycles=Array.from({length:current.yearDays/15},(_,index)=>({
         name:'Ciclo '+(index+1)+' · '+CYCLES[index%16]+(index>=16?' · II':''),
@@ -72,7 +78,8 @@ Hooks.once('ready',async()=>{
           const absoluteDay=viewYear*current.yearDays+index*15+d;
           const date=clock.worldTimeToDate((absoluteDay-getConfig().offsetDays)*DAY),holidays=holidaysFor(date);
           const notes=filtered.filter(e=>matchesDay(e,absoluteDay,activeId()));
-          return {day:d+1,absoluteDay,current:absoluteDay===current.absoluteDay,selected:absoluteDay===selectedDay,festival:holidays.length>0,notes:notes.length,publicNotes:notes.some(e=>e.visibility==='public'),title:[...holidays.map(h=>h.name),...notes.map(n=>n.title)].join(' · '),moons:moons(absoluteDay)};
+          const closed=locked.filter(e=>matchesDay(e,absoluteDay,activeId())),closedNames=[...new Set(closed.map(e=>nameOf(e.authorId)))];
+          return {day:d+1,absoluteDay,current:absoluteDay===current.absoluteDay,selected:absoluteDay===selectedDay,festival:holidays.length>0,notes:notes.length>0,marked:notes.length+closed.length>0,title:[...holidays.map(h=>h.name),...notes.map(n=>n.title),...closedNames.map(name=>name+' anotou (não liberado)')].join(' · '),moons:moons(absoluteDay)};
         })
       }));
       const draft=this.draft;
@@ -84,7 +91,15 @@ Hooks.once('ready',async()=>{
         seasons:Array.from({length:4},(_,position)=>{const index=(((getConfig().seasonOffset+position)%4)+4)%4;return {name:SEASONS[index],icon:['fa-seedling','fa-sun','fa-leaf','fa-snowflake'][index],active:index===current.seasonIndex};}),
         viewYear,modeLabel:current.mode==='lunar'?'Lunar · 240 dias':'Solar · 480 dias',lunarSelected:current.mode==='lunar'?'selected':'',solarSelected:current.mode==='solar'?'selected':'',
         cycles,weekdays:WEEKDAYS.map((name,i)=>({name,abbreviation:ABBREVIATIONS[i]})),selected,selectedLabel:formatDate(selected),moons:moons(selectedDay),holidays:holidaysFor(selected),
-        events:atDay.map(e=>({...e,authorName:game.users.get(e.authorId)?.name??'Mestra',visibilityLabel:e.visibility==='public'?'Público':e.visibility==='shared'?'Compartilhado':'Privado'})),
+        events:atDay.map(e=>({...e,authorName:nameOf(e.authorId),visibilityLabel:visibilityLabel(e),mine:e.source&&e.authorId===game.user.id&&!e.historicalKey,released:e.visibility!=='private'})),
+        lockedEvents:locked.filter(e=>matchesDay(e,selectedDay,activeId())).map(e=>({authorName:nameOf(e.authorId)})),
+        sideLists:(()=>{
+          const open=filtered.filter(e=>!e.archived&&!e.historicalKey&&(e.timelineId??'main')===activeId()).map(e=>({...e,open:true}));
+          const closed=locked.filter(e=>e.timelineId===activeId());
+          const rows=list=>list.sort((a,b)=>b.absoluteDay-a.absoluteDay).map(e=>({...e,authorName:nameOf(e.authorId),dateLabel:dateOf(e.absoluteDay),visibilityLabel:visibilityLabel(e),released:e.visibility!=='private',onDay:matchesDay(e,selectedDay,activeId())}));
+          const mine=e=>e.source&&e.authorId===game.user.id;
+          return [{title:'Meus registros',mine:true,empty:'Você ainda não anotou nada.',rows:rows(open.filter(mine))},{title:'De outras pessoas',empty:'Ninguém mais anotou.',rows:rows([...open.filter(e=>!mine(e)),...closed])}];
+        })(),
         history:game.user.isGM?entries.filter(e=>e.historicalKey&&!e.archived&&e.timelineId===activeId()&&Math.floor(e.absoluteDay/240)===selected.lunarYear):[],
         smalltime:clock.getSmallTimeStatus(),lighting:daylight.getClockStatus(),nativeClock:daylight.getClockStatus().engine==='native',clockOff:daylight.getClockStatus().engine==='off',darkLinked:daylight.getClockStatus().linked,branchName:timelines.getActive().name,
         branches:(timelines.getState()?.branches??[]).map(b=>({...b,selected:b.id===activeId()?'selected':''})),
@@ -123,6 +138,17 @@ Hooks.once('ready',async()=>{
       for(const holiday of context.holidays)this.reader.push({title:holiday.name,description:holiday.description});
       this.tab='reader';this.render({force:true});
     }
+    /** Arquivo vira envio; endereço ou imagem do Foundry entra direto. */
+    async setImage({file,path}){
+      this.captureDraft();const draft=this.draft;
+      if(!draft)return;
+      if(file){
+        ui.notifications.info('Enviando imagem…');path=await images.store(file);
+        if(this.draft!==draft)return;
+        this.captureDraft();
+      }
+      draft.image=safeImage(path);this.skipCapture=true;this.render({force:true});
+    }
     async addLink(uuid){
       this.captureDraft();
       if(!this.draft)return;
@@ -140,6 +166,9 @@ Hooks.once('ready',async()=>{
       bind('[data-advance]',el=>clock.advanceTime(Number(el.dataset.advance)));
       bind('[data-open]',el=>records.open(el.dataset.open));
       bind('[data-edit]',el=>this.edit(el.dataset.edit));
+      bind('[data-release]',async el=>{const released=el.dataset.released!=='true';await records.release(el.dataset.release,released);ui.notifications.info(released?'Registro liberado para todos.':'Registro recolhido. Os outros só veem que você anotou.');refresh();});
+      bind('[data-goto]',el=>{const day=Number(el.dataset.goto);this.selectedDay=day;this.viewYear=Math.floor(day/clock.getCurrentDate().yearDays);this.scrollToDay=true;this.render({force:true});});
+      if(this.scrollToDay){this.scrollToDay=false;root.querySelector('.opath-day.is-selected')?.scrollIntoView({block:'center'});}
       bind('[data-holiday]',async el=>{
         const holiday=context.holidays[Number(el.dataset.holiday)];
         if(holiday)await DialogV2.wait({window:{title:holiday.name},content:'<p>'+escapeHTML(holiday.description)+'</p>',buttons:[{action:'close',label:'Voltar',default:true}]});
@@ -168,6 +197,8 @@ Hooks.once('ready',async()=>{
         if(action==='current'){await clock.setDate({...context.selected,hour:current.hour,minute:current.minute,second:current.second});this.viewYear=null;this.selectedDay=null;notifyHoliday();}
         if(action==='darkness'){const enabled=!daylight.getClockStatus().linked;if(daylight.getClockStatus().engine==='off')await daylight.setClockMode('auto');await daylight.setSceneDaylight(game.scenes?.active??canvas?.scene,enabled);}
         if(action==='newspaper')return openNewspaper(game);
+        if(action==='general'){const journal=records.generalJournal();if(!journal)throw new Error('A Mestra precisa entrar no mundo para criar o jornal do calendário.');return journal.sheet.render(true);}
+        if(action==='remove-image'){this.draft.image='';this.skipCapture=true;}
         if(action==='image'){
           const picker=new foundry.applications.apps.FilePicker.implementation({type:'image',current:this.draft?.image,callback:path=>{this.captureDraft();this.draft.image=safeImage(path);this.skipCapture=true;this.render({force:true});}});
           picker.browse();return;
@@ -202,14 +233,21 @@ Hooks.once('ready',async()=>{
       const editor=root.querySelector('[data-record-form]');
       editor?.addEventListener('submit',e=>{e.preventDefault();this.captureDraft();guard(async()=>{
         const uuid=await records.save(this.draft,this.draft.uuid);
-        this.draft=null;this.tab='calendar';this.selectedDay=context.selected.absoluteDay;ui.notifications.info('Registro salvo no Journal.');refresh();return uuid;
+        const day=this.draft.absoluteDay;this.draft=null;this.tab='calendar';this.selectedDay=day;ui.notifications.info('Registro salvo no jornal do calendário.');refresh();return uuid;
       });});
       editor?.addEventListener('dragover',e=>e.preventDefault());
       editor?.addEventListener('drop',e=>{
         e.preventDefault();guard(async()=>{
-          const data=JSON.parse(e.dataTransfer.getData('text/plain'));
-          if(data.uuid)await this.addLink(data.uuid);else throw new Error('Arraste um Journal, página ou Item.');
+          const dropped=imageFromDrop(e.dataTransfer);
+          if(dropped.uuid)await this.addLink(dropped.uuid);
+          else if(dropped.file||dropped.path)await this.setImage(dropped);
+          else throw new Error('Arraste uma imagem, um Journal, uma página ou um Item.');
         });
+      });
+      editor?.addEventListener('paste',e=>{
+        const file=Array.from(e.clipboardData?.files??[]).find(f=>f.type.startsWith('image/'));
+        if(!file)return;
+        e.preventDefault();guard(()=>this.setImage({file}));
       });
       root.querySelector('[data-newspaper-select]')?.addEventListener('change',e=>{if(e.target.value)guard(()=>this.addLink(e.target.value));});
       root.querySelector('[data-uuid-form]')?.addEventListener('submit',e=>{e.preventDefault();guard(()=>this.addLink(String(new FormData(e.target).get('uuid'))));});

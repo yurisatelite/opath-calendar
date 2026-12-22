@@ -7,11 +7,12 @@ export function mockWorld() {
     settings:{register(id,key,data){if(!values.has(key))values.set(key,structuredClone(data.default));},get(id,key){return values.get(key);},async set(id,key,value){values.set(key,structuredClone(value));}},
     time:{worldTime:349*240*86400+14*3600,async advance(seconds){this.worldTime+=seconds;}}};
   class Doc {
-    constructor(data,parent=null){this.id=data._id??'doc'+(++sequence);this.name=data.name;this.flags=structuredClone(data.flags??{});this.ownership=structuredClone(data.ownership??{});this.text=structuredClone(data.text??{});this.parent=parent;this.documentName=parent?'JournalEntryPage':'JournalEntry';this.uuid=parent?parent.uuid+'.JournalEntryPage.'+this.id:'JournalEntry.'+this.id;this.pages=new Collection();registry.set(this.uuid,this);for(const p of data.pages??[])this.pages.push(new Doc(p,this));this.sheet={render:()=>({uuid:this.uuid})};}
+    constructor(data,parent=null){this.id=data._id??'doc'+(++sequence);this.name=data.name;this.flags=structuredClone(data.flags??{});this.ownership=structuredClone(data.ownership??{});this.text=structuredClone(data.text??{});this.parent=parent;this.documentName=parent?'JournalEntryPage':'JournalEntry';this.uuid=parent?parent.uuid+'.JournalEntryPage.'+this.id:'JournalEntry.'+this.id;this.pages=new Collection();registry.set(this.uuid,this);for(const p of data.pages??[])this.pages.push(new Doc(p,this));this.sort=data.sort??0;this.sheet={render:(force,options)=>({uuid:this.uuid,...options})};}
     getFlag(scope,key){return this.flags[scope]?.[key];}
-    testUserPermission(user,level){const permission={NONE:0,LIMITED:1,OBSERVER:2,OWNER:3}[level]??level;const ownership=this.parent?this.parent.ownership:this.ownership;return user.isGM||(ownership[user.id]??ownership.default??0)>=permission;}
+    testUserPermission(user,level){const permission={NONE:0,LIMITED:1,OBSERVER:2,OWNER:3}[level]??level;const levelOf=doc=>{const value=doc.ownership[user.id]??doc.ownership.default??(doc.parent?-1:0);return value===-1&&doc.parent?levelOf(doc.parent):value;};return user.isGM||levelOf(this)>=permission;}
     async update(data){for(const [key,value]of Object.entries(data)){const path=key.split('.');let target=this;for(const part of path.slice(0,-1)){target[part]??={};target=target[part];}target[path.at(-1)]=structuredClone(value);}return this;}
     async createEmbeddedDocuments(type,sources){const docs=sources.map(source=>new Doc(source,this));this.pages.push(...docs);return docs;}
+    async deleteEmbeddedDocuments(type,ids){for(const id of ids){const index=this.pages.findIndex(p=>p.id===id);registry.delete(this.pages[index].uuid);this.pages.splice(index,1);}}
   }
   const create=async data=>{const doc=new Doc(data);game.journal.push(doc);return doc;};
   globalThis.game=game;globalThis.CONFIG={queries:{}};globalThis.CONST={DOCUMENT_OWNERSHIP_LEVELS:{NONE:0,OBSERVER:2,OWNER:3}};

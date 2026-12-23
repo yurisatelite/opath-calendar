@@ -1,9 +1,10 @@
-import {DAY,CYCLES,WEEKDAYS,ABBREVIATIONS,SEASONS,moons,holidaysFor,formatDate,lunarAge} from './calendar.mjs';
+import {DAY,CYCLES,WEEKDAYS,ABBREVIATIONS,SEASONS,moons,holidaysFor,formatDate,lunarAge,worldTimeToDate,dateToWorldTime} from './calendar.mjs';
 import {createClock} from './integration.mjs';
 import {ID,activeBranch,createTimelines} from './timelines.mjs';
 import {createRecords} from './records.mjs';
 import {createImages,imageFromDrop} from './images.mjs';
-import {matchesDay,escapeHTML,safeImage} from './record-model.mjs';
+import {matchesDay,safeImage,imagesOf,scrambledNotice,MAX_IMAGES} from './record-model.mjs';
+import {COMMON,activeActor,languageLabel,languageSkills,languageRegistry,writableLanguagesFor} from './languages.mjs';
 import {HISTORY} from './history.mjs';
 import {newspaperJournals,openNewspaper,NEWSPAPER_ID} from './newspaper.mjs';
 import {createDescriptor,findFamilyAPI} from './family-api.mjs';
@@ -27,7 +28,7 @@ function updateCompanion(){clockPanel?.update();}
 function openCalendar(){if(!app)return;app.captureDraft();app.tab='calendar';return app.render({force:true});}
 Hooks.once('init',()=>{
   const register=(key,data)=>game.settings.register(ID,key,{scope:'world',config:false,...data,onChange:()=>{
-    if(app&&['mode','timelines'].includes(key)){app.viewYear=null;app.selectedDay=null;}
+    if(app&&['mode','timelines'].includes(key)){app.count=null;app.selectedDay=null;}
     refresh();
     if(['clockMode','daylight'].includes(key)&&daylight)guard(()=>daylight.sync());
   }});
@@ -39,6 +40,7 @@ Hooks.once('init',()=>{
   register('legacyMigrated',{type:Boolean,default:false});
   register('clockMode',{type:String,choices:{auto:'Automático',native:'Nativo',off:'Desativado'},default:'auto'});
   register('daylight',{type:Object,default:DEFAULT_DAYLIGHT});
+  register('lastVisibility',{type:String,scope:'client',choices:{private:'Só eu e a Mestra',public:'Todos'},default:'private'});
   register('showClockPanel',{name:'Mostrar painel compacto',type:Boolean,scope:'client',config:true,default:true});
   register('panelPosition',{type:Object,scope:'client',default:{}});
   register('playersSeeTime',{name:'Mostrar data e hora aos jogadores',hint:'Oculta o relógio e as datas na interface do Calendário. A Mestra continua vendo tudo. Não altera o tempo, Journals salvos ou relógios de outros módulos.',type:Boolean,config:true,default:true});
@@ -51,103 +53,172 @@ Hooks.once('ready',async()=>{
   const {ApplicationV2,HandlebarsApplicationMixin,DialogV2}=foundry.applications.api;
   class Calendar extends HandlebarsApplicationMixin(ApplicationV2){
     static DEFAULT_OPTIONS={id:'opath-calendar-window',classes:['opath-calendar'],window:{title:'QUEDAÇO - Calendário',resizable:true},position:{width:Math.min(1280,(globalThis.innerWidth??1320)-32),height:Math.min(820,(globalThis.innerHeight??850)-40)}};
-    static PARTS={body:{template:'modules/quedaco-calendario/templates/calendar.hbs'}};
-    viewYear=null;selectedDay=null;tab='calendar';draft=null;reader=[];trash=false;filtersOpen=false;
+    static PARTS={body:{template:'modules/quedaco-calendario/templates/calendar.hbs',scrollable:['.opath-panel-body','.opath-diary-list','.opath-year','.opath-layout','.opath-clock-settings']}};
+    /** Um único dia guia tudo: a visão de Anel e a de Ciclo mostram o período em que ele está. */
+    selectedDay=null;view='cycle';count=null;tab='calendar';panel='day';draft=null;readingUuid=null;page=0;quick={title:'',visibility:null,lang:COMMON};trash=false;filtersOpen=false;moreDetails=false;
     filters={location:'',weather:'',author:''};
     captureDraft(){
+      const quick=this.element?.querySelector?.('[data-quick-form]');
+      if(quick&&this.panel!=='editor'){const data=new FormData(quick);this.quick={title:String(data.get('title')??''),visibility:String(data.get('visibility')??'private'),lang:String(data.get('lang')??COMMON)};}
       const form=this.element?.querySelector?.('[data-record-form]');
       if(!form||!this.draft)return;
       const data=new FormData(form);
-      Object.assign(this.draft,{title:String(data.get('title')??''),description:String(data.get('description')??''),location:String(data.get('location')??''),weather:String(data.get('weather')??''),image:String(data.get('image')??''),visibility:String(data.get('visibility')??'private'),repeat:String(data.get('repeat')??'once'),sharedWith:data.getAll('sharedWith')});
+      Object.assign(this.draft,{title:String(data.get('title')??''),description:String(data.get('description')??''),location:String(data.get('location')??''),weather:String(data.get('weather')??''),lang:String(data.get('lang')??this.draft.lang??COMMON),visibility:String(data.get('visibility')??'private'),repeat:String(data.get('repeat')??'once'),sharedWith:data.getAll('sharedWith')});
+    }
+    /** Lunar ou Solar nesta janela; a escolha de cada pessoa não muda a configuração do mundo. */
+    dateConfig(){const config=getConfig();return {...config,mode:this.count??config.mode};}
+    dateOf(day){const config=this.dateConfig();return worldTimeToDate((day-config.offsetDays)*DAY,config);}
+    today(){return worldTimeToDate(Math.floor(game.time.worldTime),this.dateConfig());}
+    /** Fechar a janela no meio da escrita guarda o rascunho. */
+    async _preClose(options){this.captureDraft();this.pageObserver?.disconnect();return super._preClose?.(options);}
+    /** Onde a pessoa está digitando: o relógio redesenha a janela e o cursor precisa voltar ao lugar. */
+    rememberCaret(){
+      const field=globalThis.document?.activeElement,form=field?.closest?.('[data-record-form],[data-quick-form]');
+      this.caret=form&&this.element?.contains?.(field)&&field.name&&typeof field.selectionStart==='number'?{form:form.hasAttribute('data-quick-form')?'[data-quick-form]':'[data-record-form]',name:field.name,start:field.selectionStart,end:field.selectionEnd,scroll:field.scrollTop}:null;
+    }
+    restoreCaret(root){
+      const caret=this.caret,field=caret&&root.querySelector(`${caret.form} [name="${caret.name}"]`);this.caret=null;
+      if(!field)return;
+      field.focus({preventScroll:true});field.setSelectionRange(caret.start,caret.end);field.scrollTop=caret.scroll;
     }
     async _prepareContext(){
+      this.rememberCaret();
       if(this.skipCapture)this.skipCapture=false;else this.captureDraft();
-      const current=clock.getCurrentDate(),viewYear=this.viewYear??current.year,selectedDay=this.selectedDay??current.absoluteDay;
-      const selected=clock.worldTimeToDate((selectedDay-getConfig().offsetDays)*DAY);
-      const entries=records.list();
-      const filtered=entries.filter(e=>(!this.filters.location||(e.location??'').toLowerCase().includes(this.filters.location.toLowerCase()))&&(!this.filters.weather||(e.weather??'').toLowerCase().includes(this.filters.weather.toLowerCase()))&&(!this.filters.author||e.authorId===this.filters.author));
+      const current=this.today(),selectedDay=this.selectedDay??current.absoluteDay,selected=this.dateOf(selectedDay),solar=current.mode==='solar',yearView=this.view==='year';
+      const isGM=game.user.isGM,timeVisible=canSeeCampaignTime(game),actor=activeActor(game.user),entries=records.list();
+      const has=(value,filter)=>!filter||(value??'').toLowerCase().includes(filter.toLowerCase());
+      const filtered=entries.filter(e=>has(e.location,this.filters.location)&&has(e.weather,this.filters.weather)&&(!this.filters.author||e.authorId===this.filters.author));
       // Não liberados: a pessoa vê quem anotou e em que dia, nada do conteúdo.
       const locked=this.filters.location||this.filters.weather?[]:records.locked().filter(e=>!this.filters.author||e.authorId===this.filters.author);
-      const nameOf=id=>game.users.get(id)?.name??'Mestra';
-      const dateOf=day=>formatDate(clock.worldTimeToDate((day-getConfig().offsetDays)*DAY));
-      const visibilityLabel=e=>e.visibility==='public'?'Liberado para todos':e.visibility==='shared'?'Jogadores escolhidos':'Só autor e Mestra';
-      const atDay=filtered.filter(e=>matchesDay(e,selectedDay,activeId()));
-      const cycles=Array.from({length:current.yearDays/15},(_,index)=>({
-        name:'Ciclo '+(index+1)+' · '+CYCLES[index%16]+(index>=16?' · II':''),
-        days:Array.from({length:15},(_,d)=>{
-          const absoluteDay=viewYear*current.yearDays+index*15+d;
-          const date=clock.worldTimeToDate((absoluteDay-getConfig().offsetDays)*DAY),holidays=holidaysFor(date);
-          const notes=filtered.filter(e=>matchesDay(e,absoluteDay,activeId()));
-          const closed=locked.filter(e=>matchesDay(e,absoluteDay,activeId())),closedNames=[...new Set(closed.map(e=>nameOf(e.authorId)))];
-          return {day:d+1,absoluteDay,current:absoluteDay===current.absoluteDay,selected:absoluteDay===selectedDay,festival:holidays.length>0,notes:notes.length>0,marked:notes.length+closed.length>0,title:[...holidays.map(h=>h.name),...notes.map(n=>n.title),...closedNames.map(name=>name+' anotou (não liberado)')].join(' · '),moons:moons(absoluteDay)};
+      const nameOf=e=>e.authorName||game.users.get(e.authorId)?.name||'Mestra';
+      const visibilityLabel=e=>e.visibility==='public'?'Todos':e.visibility==='shared'?'Jogadores escolhidos':'Só autor e Mestra';
+      const languageName=e=>e.lang&&e.lang!==COMMON?languageLabel(e.lang):'';
+      const branch=activeId(),notesOn=day=>filtered.filter(e=>matchesDay(e,day,branch)),lockedOn=day=>locked.filter(e=>matchesDay(e,day,branch));
+      const isMine=e=>e.source&&e.authorId===game.user.id;
+      const describe=day=>{
+        const date=this.dateOf(day),holidays=holidaysFor(date),notes=notesOn(day),closed=lockedOn(day);
+        const closedNames=[...new Set(closed.map(nameOf))],isToday=day===current.absoluteDay;
+        const state=[isToday&&'is-today',day===selectedDay&&'is-selected',holidays.length&&'is-festival',notes.length?'has-note':closed.length&&'is-locked'].filter(Boolean).join(' ');
+        return {date,holidays,notes,closed,day:date.day,absoluteDay:day,cycleName:date.cycleName,state,selected:day===selectedDay,total:notes.length+closed.length,
+          title:[...(isToday?['hoje']:[]),...holidays.map(h=>h.name),...notes.map(n=>n.title),...closedNames.map(name=>name+' anotou (não liberado)')].join(' · ')};
+      };
+      const cycleStart=Math.floor(selectedDay/15)*15,yearStart=selected.year*selected.yearDays;
+      const seasonRows=!yearView?[]:Array.from({length:selected.yearDays/120},(_,row)=>({
+        name:this.dateOf(yearStart+row*120).season,turn:solar?Math.floor(row/2)+1+' de 2':'',
+        cycles:Array.from({length:8},(_,c)=>{
+          const first=yearStart+row*120+c*15,days=Array.from({length:15},(_,d)=>{const {day,absoluteDay,state,title,total}=describe(first+d);return {day,absoluteDay,state,title,total};});
+          return {first,name:CYCLES[(row*8+c)%16],days,count:days.reduce((sum,d)=>sum+d.total,0)};
         })
       }));
-      const draft=this.draft;
-      const timeVisible=canSeeCampaignTime(game);
-      const players=Array.from(game.users).filter(u=>!u.isGM&&u.role>0);
+      const weeks=yearView?[]:Array.from({length:3},(_,row)=>({
+        // A fase de Varmah acompanha a linha; só o dia 15, sem lua, foge à regra.
+        moon:moons(cycleStart+row*5)[1],
+        days:Array.from({length:5},(_,column)=>{
+          const info=describe(cycleStart+row*5+column),varmah=moons(info.absoluteDay)[1];
+          const chips=[...info.notes.map(e=>({text:e.title,kind:isMine(e)?'is-mine':e.scrambled?'is-scrambled':''})),...info.closed.map(e=>({text:nameOf(e)+' anotou',kind:'is-locked',locked:true}))];
+          const shown=chips.length>3?2:3;
+          return {...info,noVarmah:varmah.icon==='absent',varmah,festival:info.holidays.map(h=>h.name).join(' · '),chips:chips.slice(0,shown),more:Math.max(0,chips.length-shown)};
+        })
+      }));
+      const row=e=>({...e,authorName:nameOf(e),dateLabel:formatDate(this.dateOf(e.absoluteDay)),languageName:languageName(e),visibilityLabel:visibilityLabel(e)});
+      const draft=this.draft,editorOpen=!!draft&&this.panel==='editor';
+      const reading=this.panel==='reader'?entries.find(e=>e.uuid===this.readingUuid):null;
+      const reader=reading?{...row(reading),...(await this.readRecord(reading)),imageList:imagesOf(reading),notice:reading.scrambled?scrambledNotice(reading,actor?.name):'',canRelease:isMine(reading)&&!reading.historicalKey,canEdit:reading.canEdit&&!reading.legacy&&!reading.archived,released:reading.visibility!=='private'}:null;
+      const events=notesOn(selectedDay).map(e=>({...row(e),canEdit:e.canEdit&&!e.legacy})),lockedEvents=lockedOn(selectedDay).map(e=>({authorName:nameOf(e)})),holidays=holidaysFor(selected);
+      const lang=(editorOpen?draft.lang:this.quick.lang)??COMMON;
+      const options=isGM?languageRegistry().map(l=>({...l,enabled:true})):writableLanguagesFor(actor);
+      // O idioma em que a nota já está nunca some da lista: sem isso o navegador escolheria Comum sozinho.
+      const kept=editorOpen&&draft.uuid?draft.savedLang??COMMON:null;
+      if(kept){const own=options.find(l=>l.id===kept);if(own)own.enabled=true;else options.push({id:kept,label:languageLabel(kept),enabled:true});}
+      const languages=options.map(l=>({...l,selected:l.id===lang?'selected':''}));
+      const characters=isGM?[]:Array.from(game.actors??[]).filter(a=>a.type==='character'&&a.testUserPermission(game.user,'OWNER')).map(a=>({id:a.id,name:a.name,selected:a.id===actor?.id?'selected':''}));
+      const visibility=this.quick.visibility??game.settings.get(ID,'lastVisibility'),phases=moons(selectedDay);
       return {
-        isGM:game.user.isGM,timeVisible,playersSeeTime:game.settings.get(ID,'playersSeeTime')!==false,current,currentLabel:formatDate(current),currentTime:[current.hour,current.minute,current.second].map(n=>String(n).padStart(2,'0')).join(':'),
-        seasonDay:((current.absoluteDay%120)+120)%120+1,
-        seasons:Array.from({length:4},(_,position)=>{const index=(((getConfig().seasonOffset+position)%4)+4)%4;return {name:SEASONS[index],icon:['fa-seedling','fa-sun','fa-leaf','fa-snowflake'][index],active:index===current.seasonIndex};}),
-        viewYear,modeLabel:current.mode==='lunar'?'Lunar · 240 dias':'Solar · 480 dias',lunarSelected:current.mode==='lunar'?'selected':'',solarSelected:current.mode==='solar'?'selected':'',
-        cycles,weekdays:WEEKDAYS.map((name,i)=>({name,abbreviation:ABBREVIATIONS[i]})),selected,selectedLabel:formatDate(selected),moons:moons(selectedDay),holidays:holidaysFor(selected),
-        events:atDay.map(e=>({...e,authorName:nameOf(e.authorId),visibilityLabel:visibilityLabel(e),mine:e.source&&e.authorId===game.user.id&&!e.historicalKey,released:e.visibility!=='private'})),
-        lockedEvents:locked.filter(e=>matchesDay(e,selectedDay,activeId())).map(e=>({authorName:nameOf(e.authorId)})),
-        sideLists:(()=>{
-          const open=filtered.filter(e=>!e.archived&&!e.historicalKey&&(e.timelineId??'main')===activeId()).map(e=>({...e,open:true}));
-          const closed=locked.filter(e=>e.timelineId===activeId());
-          const rows=list=>list.sort((a,b)=>b.absoluteDay-a.absoluteDay).map(e=>({...e,authorName:nameOf(e.authorId),dateLabel:dateOf(e.absoluteDay),visibilityLabel:visibilityLabel(e),released:e.visibility!=='private',onDay:matchesDay(e,selectedDay,activeId())}));
-          const mine=e=>e.source&&e.authorId===game.user.id;
-          return [{title:'Meus registros',mine:true,empty:'Você ainda não anotou nada.',rows:rows(open.filter(mine))},{title:'De outras pessoas',empty:'Ninguém mais anotou.',rows:rows([...open.filter(e=>!mine(e)),...closed])}];
-        })(),
-        history:game.user.isGM?entries.filter(e=>e.historicalKey&&!e.archived&&e.timelineId===activeId()&&Math.floor(e.absoluteDay/240)===selected.lunarYear):[],
-        smalltime:clock.getSmallTimeStatus(),lighting:daylight.getClockStatus(),nativeClock:daylight.getClockStatus().engine==='native',clockOff:daylight.getClockStatus().engine==='off',darkLinked:daylight.getClockStatus().linked,branchName:timelines.getActive().name,
-        branches:(timelines.getState()?.branches??[]).map(b=>({...b,selected:b.id===activeId()?'selected':''})),
+        isGM,timeVisible,playersSeeTime:game.settings.get(ID,'playersSeeTime')!==false,current,currentLabel:formatDate(current),currentTime:[current.hour,current.minute].map(n=>String(n).padStart(2,'0')).join(':'),
+        yearView,cycleView:!yearView,lunar:!solar,solar,seasonRows,weeks,
+        columns:WEEKDAYS.map((name,i)=>({name,abbreviation:ABBREVIATIONS[i],moon:moons(cycleStart+i)[0]})),
+        heading:yearView?`Anel ${solar?'solar':'lunar'} ${Math.abs(selected.year)}`:selected.cycleName,
+        subheading:yearView?`${selected.year<0?'A.F.':'D.F.'} · ${selected.yearDays} dias`:`${selected.season} · Anel ${Math.abs(selected.year)} ${selected.year<0?'A.F.':'D.F.'}${solar?` · volta ${selected.repetition} de 2`:''}`,
+        selected,selectedLabel:formatDate(selected),lapis:phases[0].phase.toLowerCase(),varmah:phases[1].phase.toLowerCase(),holidays,events,lockedEvents,emptyDay:!events.length&&!lockedEvents.length,
+        canSetDay:isGM&&selectedDay!==current.absoluteDay,panelOpen:editorOpen||!!reader,editorOpen,reader,
+        history:isGM?entries.filter(e=>e.historicalKey&&!e.archived&&e.timelineId===branch):[],
+        smalltime:clock.getSmallTimeStatus(),lighting:daylight.getClockStatus(),nativeClock:daylight.getClockStatus().engine==='native',clockOff:daylight.getClockStatus().engine==='off',darkLinked:daylight.getClockStatus().linked,
+        branches:(timelines.getState()?.branches??[]).map(b=>({...b,selected:b.id===branch?'selected':''})),
         cycleOptions:Array.from({length:current.yearDays/15},(_,i)=>({value:i+1,label:(i+1)+' · '+CYCLES[i%16]+(i>=16?' · II':''),selected:selected.cycle===i+1?'selected':''})),
-        calendarTab:timeVisible&&this.tab==='calendar',journalTab:!timeVisible||this.tab==='journal',readerTab:timeVisible&&this.tab==='reader',clockTab:timeVisible&&this.tab==='clock',filtersOpen:this.filtersOpen,hasFilters:Object.values(this.filters).some(Boolean),trash:this.trash,reader:this.reader,
-        draft,canEditDraft:!!draft,ownRecords:entries.filter(e=>e.canEdit&&!!e.archived===this.trash&&e.timelineId===activeId()).map(e=>({...e,dateLabel:formatDate(clock.worldTimeToDate((e.absoluteDay-getConfig().offsetDays)*DAY))})),
-        draftDate:!timeVisible?'Data da campanha oculta':draft?formatDate(clock.worldTimeToDate((draft.absoluteDay-getConfig().offsetDays)*DAY)):'',
+        calendarTab:timeVisible&&this.tab==='calendar',journalTab:!timeVisible||this.tab==='journal',clockTab:timeVisible&&this.tab==='clock',filtersOpen:this.filtersOpen,hasFilters:Object.values(this.filters).some(Boolean),trash:this.trash,
+        draft,draftImages:imagesOf(draft??{}).map((src,i)=>({src,number:i+1})),moreDetails:this.moreDetails,writerName:draft?.uuid?draft.authorName:actor?.name,
+        ownRecords:filtered.filter(e=>e.canEdit&&!!e.archived===this.trash&&(e.timelineId??'main')===branch).sort((a,b)=>b.absoluteDay-a.absoluteDay).map(row),
+        draftDate:!timeVisible?'Data da campanha oculta':draft?formatDate(this.dateOf(draft.absoluteDay)):'',
         privateSelected:draft?.visibility==='private'?'selected':'',sharedSelected:draft?.visibility==='shared'?'selected':'',publicSelected:draft?.visibility==='public'?'selected':'',
         repeatOnce:draft?.repeat==='once'?'selected':'',repeatLunar:draft?.repeat==='lunar'?'selected':'',repeatSolar:draft?.repeat==='solar'?'selected':'',
-        players:players.map(u=>({id:u.id,name:u.name,checked:draft?.sharedWith?.includes(u.id)})),
+        quick:this.quick,quickPrivate:visibility==='public'?'':'selected',quickPublic:visibility==='public'?'selected':'',
+        languages,languageChoice:languages.length>1,characters,characterChoice:characters.length>1||characters.length===1&&!actor,noCharacter:!actor,
+        players:Array.from(game.users).filter(u=>!u.isGM&&u.role>0).map(u=>({id:u.id,name:u.name,checked:draft?.sharedWith?.includes(u.id)})),
         authors:Array.from(game.users).map(u=>({id:u.id,name:u.name,selected:this.filters.author===u.id?'selected':''})),filters:this.filters,
         locations:[...new Set(entries.map(e=>e.location).filter(Boolean))].sort(),weathers:['Ensolarado','Nublado','Chuva','Tempestade','Neve','Neblina',...new Set(entries.map(e=>e.weather).filter(Boolean))],
         newspapers:newspaperJournals(game),newspaperActive:typeof findFamilyAPI(game,NEWSPAPER_ID,'newspaper')?.open==='function'
       };
     }
+    /** Texto como está no Journal (pode ter sido editado por lá), sem o cabeçalho que o módulo escreve. */
+    async readRecord(record){
+      const split=text=>({paragraphs:String(text??'').split(/\n+/).map(line=>line.trim()).filter(Boolean)});
+      const doc=record.scrambled||typeof DOMParser==='undefined'?null:await fromUuid(record.uuid);
+      const content=doc?.documentName==='JournalEntryPage'?doc.text?.content:doc?.pages?.contents?.[0]?.text?.content;
+      if(!content)return split(record.description);
+      const page=new DOMParser().parseFromString(content,'text/html');
+      for(const line of page.querySelectorAll('p'))if(/^(Data|Localidade):/.test(line.querySelector(':scope > strong')?.textContent??'')||/^Anotado por /.test(line.querySelector(':scope > em')?.textContent??'')||/^\s*@UUID\[[^\]]+\]\{[^}]*\}\s*$/.test(line.textContent))line.remove();
+      page.querySelector('article > h1')?.remove();
+      for(const br of page.querySelectorAll('br'))br.replaceWith('\n');
+      for(const block of page.querySelectorAll('p,li,h1,h2,h3,h4,h5,h6,blockquote,div,tr'))block.append('\n');
+      return split(page.body.textContent);
+    }
     newDraft(){
       this.captureDraft();
-      this.draft={uuid:null,title:'',description:'',location:'',weather:'',image:'',links:[],visibility:'private',sharedWith:[],repeat:'once',absoluteDay:this.selectedDay??clock.getCurrentDate().absoluteDay,timelineId:activeId(),calendarMode:getConfig().mode};
-      this.skipCapture=true;this.tab='journal';this.render({force:true});
+      const quick=this.quick;
+      this.draft={uuid:null,title:quick.title,description:'',location:'',weather:'',image:'',images:[],links:[],lang:quick.lang,visibility:quick.visibility??game.settings.get(ID,'lastVisibility'),sharedWith:[],repeat:'once',absoluteDay:this.selectedDay??clock.getCurrentDate().absoluteDay,timelineId:activeId(),calendarMode:this.dateConfig().mode};
+      this.quick={...quick,title:''};this.moreDetails=false;this.openEditor();
+    }
+    openEditor(){
+      this.panel='editor';this.skipCapture=true;
+      if(this.tab!=='journal')this.tab='calendar';
+      if(this.tab==='calendar')this.view='cycle';
+      this.render({force:true});
     }
     async edit(uuid){
       const record=records.list().find(r=>r.uuid===uuid&&r.canEdit&&!r.legacy);
       if(!record)throw new Error('Você só pode editar seus próprios registros.');
-      this.draft=structuredClone(record);this.skipCapture=true;this.tab='journal';this.render({force:true});
+      this.captureDraft();
+      // Já está sendo editada: volta ao que a pessoa escreveu, não à versão salva.
+      if(this.draft?.uuid===uuid)return this.openEditor();
+      if(this.draft&&!await this.confirmDiscard())return;
+      this.draft={...structuredClone(record),images:[...imagesOf(record)],lang:record.lang??COMMON,savedLang:record.lang??COMMON};
+      this.moreDetails=!!(record.location||record.weather||record.links?.length||(record.repeat??'once')!=='once');
+      this.openEditor();
     }
-    async openAll(context){
-      this.captureDraft();this.reader=[];
-      for(const record of [...context.events,...context.history]){
-        const doc=await fromUuid(record.uuid);
-        if(!doc?.testUserPermission(game.user,'OBSERVER'))continue;
-        const content=doc.documentName==='JournalEntryPage'?doc.text.content:doc.pages?.contents?.[0]?.text?.content;
-        const parser=new DOMParser().parseFromString(content??'','text/html');
-        for(const br of parser.querySelectorAll('br'))br.replaceWith('\n');
-        this.reader.push({...record,description:parser.body.textContent||record.description});
-      }
-      for(const holiday of context.holidays)this.reader.push({title:holiday.name,description:holiday.description});
-      this.tab='reader';this.render({force:true});
+    async confirmDiscard(){
+      const draft=this.draft;
+      if(!draft||!draft.title.trim()&&!draft.description.trim()&&!imagesOf(draft).length)return true;
+      return !!await DialogV2.confirm({window:{title:'Descartar o que você escreveu?'},content:'<p>O texto que ainda não foi salvo será perdido.</p>'});
     }
+    read(uuid){this.captureDraft();this.panel='reader';this.readingUuid=uuid;this.page=0;if(this.tab==='clock')this.tab='calendar';if(this.tab==='calendar')this.view='cycle';this.render({force:true});}
+    addImage(path){
+      const images=imagesOf(this.draft);path=safeImage(path);
+      if(!path||images.includes(path))return;
+      if(images.length>=MAX_IMAGES)throw new Error(`Cada anotação aceita até ${MAX_IMAGES} imagens.`);
+      this.setImages([...images,path]);
+    }
+    setImages(images){this.draft.images=images;this.draft.image=images[0]??'';}
     /** Arquivo vira envio; endereço ou imagem do Foundry entra direto. */
-    async setImage({file,path}){
+    async attachImages(items){
       this.captureDraft();const draft=this.draft;
       if(!draft)return;
-      if(file){
-        ui.notifications.info('Enviando imagem…');path=await images.store(file);
+      if(items.some(item=>item.file))ui.notifications.info('Enviando imagem…');
+      for(const {file,path} of items){
+        const stored=file?await images.store(file):path;
         if(this.draft!==draft)return;
-        this.captureDraft();
+        this.captureDraft();this.addImage(stored);
       }
-      draft.image=safeImage(path);this.skipCapture=true;this.render({force:true});
+      this.skipCapture=true;this.render({force:true});
     }
     async addLink(uuid){
       this.captureDraft();
@@ -156,51 +227,96 @@ Hooks.once('ready',async()=>{
       if(!doc?.testUserPermission(game.user,'OBSERVER'))throw new Error('Referência sem acesso.');
       if(!['JournalEntry','JournalEntryPage','Item'].includes(doc.documentName))throw new Error('Anexe um Journal, página ou Item.');
       if(!this.draft.links.some(l=>l.uuid===uuid))this.draft.links.push({uuid,label:doc.name});
-      this.render({force:true});
+      this.moreDetails=true;this.skipCapture=true;this.render({force:true});
+    }
+    async store(input,uuid=null){
+      if(this.saving)return false;
+      this.saving=true;let pending=null;
+      try{uuid=await records.save(input,uuid);}
+      // O texto já está no diário: avisar em vez de deixar salvar de novo e duplicar.
+      catch(error){if(!error.uuid)throw error;uuid=error.uuid;pending=error.message;}
+      finally{this.saving=false;}
+      if(input.visibility!=='shared')await game.settings.set(ID,'lastVisibility',input.visibility);
+      if(pending)ui.notifications.warn(pending);else ui.notifications.info('Anotação salva.');
+      return uuid;
+    }
+    /** Vira as páginas do leitor medindo o texto de verdade, em qualquer tamanho de janela. */
+    paginate(root){
+      this.pageObserver?.disconnect();
+      const box=root.querySelector('[data-pages]'),flow=box?.firstElementChild;
+      if(!flow)return;
+      const label=root.querySelector('[data-page-count]'),pager=root.querySelector('[data-pager]'),steps=root.querySelectorAll('[data-page-step]');
+      const show=()=>{
+        const gap=parseFloat(getComputedStyle(flow).columnGap)||0,width=flow.clientWidth+gap;
+        if(width<=gap)return;
+        const total=Math.max(1,Math.round((flow.scrollWidth+gap)/width));
+        this.page=Math.min(Math.max(0,this.page),total-1);
+        flow.style.transform=`translateX(${-this.page*width}px)`;
+        label.textContent=`${this.page+1} de ${total}`;pager.hidden=total<2;
+        steps.forEach(b=>{b.disabled=Number(b.dataset.pageStep)<0?this.page===0:this.page>=total-1;});
+      };
+      const turn=step=>{this.page+=step;show();};
+      steps.forEach(b=>b.addEventListener('click',()=>turn(Number(b.dataset.pageStep))));
+      box.addEventListener('keydown',e=>{const step={ArrowLeft:-1,ArrowRight:1}[e.key];if(step){e.preventDefault();e.stopPropagation();turn(step);}});
+      box.addEventListener('scroll',()=>{box.scrollLeft=0;});
+      flow.querySelectorAll('img').forEach(img=>img.addEventListener('load',show));
+      this.pageObserver=new ResizeObserver(show);this.pageObserver.observe(box);show();
     }
     _onRender(context,options){
       super._onRender(context,options);const root=this.element;
-      const bind=(selector,fn)=>root.querySelectorAll(selector).forEach(el=>el.addEventListener('click',()=>guard(()=>fn(el))));
+      const bind=(selector,fn)=>root.querySelectorAll(selector).forEach(el=>el.addEventListener('click',event=>guard(()=>fn(el,event))));
       root.querySelector('[data-filter-details]')?.addEventListener('toggle',e=>{this.filtersOpen=e.target.open;});
-      bind('[data-day]',el=>{this.captureDraft();this.selectedDay=Number(el.dataset.day);this.render({force:true});});
+      root.querySelector('[data-more-details]')?.addEventListener('toggle',e=>{this.moreDetails=e.target.open;});
+      this.paginate(root);
+      // Em janela estreita o painel fica embaixo da grade: ao abrir uma nota, vai até ele.
+      const shown=this.panel+(this.panel==='reader'?this.readingUuid:'');
+      if(shown!==this.shownPanel&&this.panel!=='day'){
+        const area=root.querySelector('.opath-layout'),target=root.querySelector('[data-panel]');
+        if(area&&target&&area.scrollHeight>area.clientHeight)area.scrollTop+=target.getBoundingClientRect().top-area.getBoundingClientRect().top;
+      }
+      this.shownPanel=shown;
+      this.restoreCaret(root);
+      if(this.focusQuick){this.focusQuick=false;root.querySelector('[data-quick-form] [name=title]')?.focus({preventScroll:true});}
+      bind('[data-day]',(el,event)=>{
+        this.captureDraft();this.selectedDay=Number(el.dataset.day);this.view='cycle';this.panel='day';this.quick.title='';this.skipCapture=true;
+        // Com o mouse, já dá para digitar; no teclado o foco continua na grade.
+        this.focusQuick=event?.detail>0;this.render({force:true});
+      });
+      bind('[data-view]',el=>{this.captureDraft();this.view=el.dataset.view;this.render({force:true});});
+      bind('[data-count]',el=>{this.captureDraft();this.count=el.dataset.count;this.render({force:true});});
       bind('[data-advance]',el=>clock.advanceTime(Number(el.dataset.advance)));
       bind('[data-open]',el=>records.open(el.dataset.open));
+      bind('[data-read]',el=>this.read(el.dataset.read));
       bind('[data-edit]',el=>this.edit(el.dataset.edit));
-      bind('[data-release]',async el=>{const released=el.dataset.released!=='true';await records.release(el.dataset.release,released);ui.notifications.info(released?'Registro liberado para todos.':'Registro recolhido. Os outros só veem que você anotou.');refresh();});
-      bind('[data-goto]',el=>{const day=Number(el.dataset.goto);this.selectedDay=day;this.viewYear=Math.floor(day/clock.getCurrentDate().yearDays);this.scrollToDay=true;this.render({force:true});});
-      if(this.scrollToDay){this.scrollToDay=false;root.querySelector('.opath-day.is-selected')?.scrollIntoView({block:'center'});}
-      bind('[data-holiday]',async el=>{
-        const holiday=context.holidays[Number(el.dataset.holiday)];
-        if(holiday)await DialogV2.wait({window:{title:holiday.name},content:'<p>'+escapeHTML(holiday.description)+'</p>',buttons:[{action:'close',label:'Voltar',default:true}]});
-      });
-      bind('[data-remove-link]',el=>{this.captureDraft();this.draft.links=this.draft.links.filter(l=>l.uuid!==el.dataset.removeLink);this.render({force:true});});
+      bind('[data-image]',el=>new foundry.applications.apps.ImagePopout({src:el.dataset.image,window:{title:'Imagem da anotação'}}).render({force:true}));
+      bind('[data-release]',async el=>{const released=el.dataset.released!=='true';await records.release(el.dataset.release,released);ui.notifications.info(released?'Anotação liberada para todos.':'Anotação recolhida. Os outros só veem que você anotou.');refresh();});
+      bind('[data-remove-link]',el=>{this.captureDraft();this.draft.links=this.draft.links.filter(l=>l.uuid!==el.dataset.removeLink);this.skipCapture=true;this.render({force:true});});
+      bind('[data-remove-image]',el=>{this.captureDraft();this.setImages(imagesOf(this.draft).filter(src=>src!==el.dataset.removeImage));this.skipCapture=true;this.render({force:true});});
       bind('[data-archive]',async el=>{
         const uuid=el.dataset.archive;
-        if(!await DialogV2.confirm({window:{title:'1 de 2 — Retirar anotação'},content:'<p>Retirar esta anotação do calendário e do compartilhamento?</p>'}))return;
-        if(!await DialogV2.confirm({window:{title:'2 de 2 — Confirmar lixeira'},content:'<p>Enviar para a lixeira? O texto será preservado e poderá ser restaurado pelo autor ou pela Mestra.</p>'}))return;
-        await records.archive(uuid,true);if(this.draft?.uuid===uuid)this.draft=null;refresh();
+        if(!await DialogV2.confirm({window:{title:'1 de 2 — Apagar anotação'},content:'<p>Apagar esta anotação do calendário? Ela também some para quem podia ler.</p>'}))return;
+        if(!await DialogV2.confirm({window:{title:'2 de 2 — Confirmar'},content:'<p>A anotação vai para a lixeira, em Meu diário, e pode ser restaurada.</p>'}))return;
+        await records.archive(uuid,true);if(this.draft?.uuid===uuid)this.draft=null;this.panel='day';refresh();
       });
       bind('[data-restore]',async el=>{await records.archive(el.dataset.restore,false);refresh();});
       bind('[data-action-local]',async el=>{
-        const action=el.dataset.actionLocal,current=clock.getCurrentDate();this.captureDraft();
-        if(action==='previous')this.viewYear=(this.viewYear??current.year)-1;
-        if(action==='next')this.viewYear=(this.viewYear??current.year)+1;
-        if(action==='today'){this.viewYear=null;this.selectedDay=null;}
-        if(action==='calendar')this.tab='calendar';
-        if(action==='journal')this.tab='journal';
-        if(action==='clock')this.tab='clock';
+        const action=el.dataset.actionLocal,step=this.view==='year'?this.today().yearDays:15,day=this.selectedDay??clock.getCurrentDate().absoluteDay;this.captureDraft();
+        if(action==='previous'||action==='next'){this.selectedDay=day+(action==='next'?step:-step);this.panel='day';}
+        if(action==='today'){this.selectedDay=null;this.panel='day';}
+        if(['calendar','journal','clock'].includes(action)){this.tab=action;this.filtersOpen=false;if(this.panel==='reader')this.panel='day';}
+        if(action==='day')this.panel='day';
+        if(action==='resume')return this.openEditor();
+        if(action==='discard'){if(!await this.confirmDiscard())return;this.draft=null;this.panel='day';}
         if(action==='time-visibility')await setPlayerTimeVisibility(game,game.settings.get(ID,'playersSeeTime')===false);
         if(action==='clear-filters')this.filters={location:'',weather:'',author:''};
-        if(action==='new')return this.newDraft();
-        if(action==='trash'){this.trash=!this.trash;this.tab='journal';}
-        if(action==='all')return this.openAll(context);
-        if(action==='current'){await clock.setDate({...context.selected,hour:current.hour,minute:current.minute,second:current.second});this.viewYear=null;this.selectedDay=null;notifyHoliday();}
+        if(action==='new'){if(!await this.confirmDiscard())return;return this.newDraft();}
+        if(action==='trash'){this.trash=!this.trash;this.tab='journal';this.panel='day';}
+        if(action==='current'){const now=clock.getCurrentDate();await clock.setDate({...clock.worldTimeToDate((day-getConfig().offsetDays)*DAY),hour:now.hour,minute:now.minute,second:now.second});this.selectedDay=null;notifyHoliday();}
         if(action==='darkness'){const enabled=!daylight.getClockStatus().linked;if(daylight.getClockStatus().engine==='off')await daylight.setClockMode('auto');await daylight.setSceneDaylight(game.scenes?.active??canvas?.scene,enabled);}
         if(action==='newspaper')return openNewspaper(game);
         if(action==='general'){const journal=records.generalJournal();if(!journal)throw new Error('A Mestra precisa entrar no mundo para criar o jornal do calendário.');return journal.sheet.render(true);}
-        if(action==='remove-image'){this.draft.image='';this.skipCapture=true;}
         if(action==='image'){
-          const picker=new foundry.applications.apps.FilePicker.implementation({type:'image',current:this.draft?.image,callback:path=>{this.captureDraft();this.draft.image=safeImage(path);this.skipCapture=true;this.render({force:true});}});
+          const picker=new foundry.applications.apps.FilePicker.implementation({type:'image',callback:path=>guard(()=>this.attachImages([{path}]))});
           picker.browse();return;
         }
         if(action==='history'){
@@ -211,46 +327,64 @@ Hooks.once('ready',async()=>{
         }
         this.render({force:true});
       });
-      root.querySelector('[name="mode"]')?.addEventListener('change',e=>guard(()=>{
-        if(!game.user.isGM)throw new Error('Somente a Mestra altera o calendário.');
-        return game.settings.set(ID,'mode',e.target.value);
-      }));
-      root.querySelector('[name="branch"]')?.addEventListener('change',e=>guard(async()=>{await timelines.switchTo(e.target.value);this.selectedDay=null;this.viewYear=null;notifyHoliday();refresh();}));
+      root.querySelector('[name="character"]')?.addEventListener('change',e=>guard(async()=>{if(!e.target.value)return;await game.user.update({character:e.target.value});this.panel='day';refresh();}));
+      root.querySelector('[data-record-form] [name="visibility"]')?.addEventListener('change',e=>{root.querySelector('[data-sharing]').hidden=e.target.value!=='shared';});
+      root.querySelector('[name="branch"]')?.addEventListener('change',e=>guard(async()=>{await timelines.switchTo(e.target.value);this.selectedDay=null;notifyHoliday();refresh();}));
       root.querySelector('[data-time-form]')?.addEventListener('submit',e=>{e.preventDefault();const [hour,minute]=String(new FormData(e.target).get('time')).split(':').map(Number);guard(()=>daylight.setTimeOfDay(hour*3600+minute*60));});
       root.querySelector('[data-light-form]')?.addEventListener('submit',e=>{e.preventDefault();const data=new FormData(e.target);guard(async()=>{await daylight.setDaylightConfig(Object.fromEntries(Object.keys(DEFAULT_DAYLIGHT).map(key=>[key,Number(data.get(key))])));ui.notifications.info('Iluminação configurada.');refresh();});});
       for(const name of ['location','weather','author'])root.querySelector('[data-filter="'+name+'"]')?.addEventListener('change',e=>{this.filters[name]=e.target.value;this.render({force:true});});
-      root.querySelector('[data-year-form]')?.addEventListener('submit',e=>{e.preventDefault();const value=Number(new FormData(e.target).get('viewYear'));if(Number.isSafeInteger(value)){this.viewYear=value;this.render({force:true});}});
       root.querySelector('[data-date-form]')?.addEventListener('submit',e=>{
         e.preventDefault();const data=new FormData(e.target),[hour,minute,second=0]=String(data.get('time')).split(':').map(Number);
-        const date={year:Number(data.get('year')),cycle:Number(data.get('cycle')),day:Number(data.get('day')),hour,minute,second};
+        const entered={year:Number(data.get('year')),cycle:Number(data.get('cycle')),day:Number(data.get('day')),hour,minute,second};
         guard(async()=>{
+          // O formulário segue a contagem desta janela; o relógio, a do mundo.
+          const config=this.dateConfig(),date=clock.worldTimeToDate(dateToWorldTime(entered,config));
           if(e.submitter?.value==='branch'){const id=await timelines.create(String(data.get('branchName')),date);await timelines.switchTo(id);}
           else if(e.submitter?.value==='calibrate')await clock.calibrate(date);
           else await clock.setDate(date);
-          this.viewYear=null;this.selectedDay=null;notifyHoliday();refresh();
+          this.selectedDay=null;notifyHoliday();refresh();
         });
       });
-      const editor=root.querySelector('[data-record-form]');
-      editor?.addEventListener('submit',e=>{e.preventDefault();if(this.saving)return;this.captureDraft();this.saving=true;guard(async()=>{
-        const uuid=await records.save(this.draft,this.draft.uuid).finally(()=>{this.saving=false;});
-        const day=this.draft.absoluteDay;this.draft=null;this.tab='calendar';this.selectedDay=day;ui.notifications.info('Registro salvo no jornal do calendário.');refresh();return uuid;
+      root.querySelector('[data-quick-form]')?.addEventListener('submit',e=>{e.preventDefault();this.captureDraft();const {title,visibility,lang}=this.quick;guard(async()=>{
+        const saved=await this.store({title,description:'',location:'',weather:'',image:'',images:[],links:[],lang,visibility,sharedWith:[],repeat:'once',absoluteDay:this.selectedDay??clock.getCurrentDate().absoluteDay,timelineId:activeId(),calendarMode:this.dateConfig().mode});
+        if(saved){this.quick.title='';this.skipCapture=true;this.focusQuick=true;refresh();}
       });});
-      editor?.addEventListener('dragover',e=>e.preventDefault());
-      editor?.addEventListener('drop',e=>{
-        e.preventDefault();guard(async()=>{
-          const dropped=imageFromDrop(e.dataTransfer);
-          if(dropped.uuid)await this.addLink(dropped.uuid);
-          else if(dropped.file||dropped.path)await this.setImage(dropped);
+      root.querySelector('[data-record-form]')?.addEventListener('submit',e=>{e.preventDefault();if(this.saving)return;this.captureDraft();const draft=this.draft,sent=structuredClone(draft);guard(async()=>{
+        const uuid=await this.store(sent,draft.uuid);
+        if(!uuid)return;
+        if(this.draft!==draft)return refresh();
+        this.captureDraft();
+        // Continuou escrevendo enquanto salvava: a nota segue aberta com o texto novo.
+        if(draft.title!==sent.title||draft.description!==sent.description){Object.assign(draft,{uuid,savedLang:sent.lang});return refresh();}
+        this.draft=null;this.panel='day';this.selectedDay=draft.absoluteDay;refresh();
+      });});
+      const panel=root.querySelector('[data-panel]');
+      // Soltar uma imagem no dia já abre uma anotação com ela.
+      const attach=async items=>{if(!this.draft)this.newDraft();else if(this.panel!=='editor')this.openEditor();await this.attachImages(items);};
+      panel?.addEventListener('dragover',e=>{e.preventDefault();panel.classList.add('is-dropping');});
+      panel?.addEventListener('dragleave',e=>{if(!panel.contains(e.relatedTarget))panel.classList.remove('is-dropping');});
+      // Vale soltar no painel ou direto num dia da grade.
+      const body=root.querySelector('.opath-body');
+      body?.addEventListener('dragover',e=>e.preventDefault());
+      body?.addEventListener('drop',e=>{
+        e.preventDefault();e.stopPropagation();panel?.classList.remove('is-dropping');
+        if(!panel)return;
+        const day=e.target.closest?.('[data-day]')?.dataset.day;
+        if(day&&!this.draft){this.captureDraft();this.selectedDay=Number(day);}
+        const files=Array.from(e.dataTransfer.files??[]).filter(f=>f.type.startsWith('image/')),dropped=imageFromDrop(e.dataTransfer);
+        guard(async()=>{
+          if(files.length)await attach(files.map(file=>({file})));
+          else if(dropped.uuid){if(!this.draft)this.newDraft();else if(this.panel!=='editor')this.openEditor();await this.addLink(dropped.uuid);}
+          else if(dropped.path)await attach([dropped]);
           else throw new Error('Arraste uma imagem, um Journal, uma página ou um Item.');
         });
       });
-      editor?.addEventListener('paste',e=>{
-        const file=Array.from(e.clipboardData?.files??[]).find(f=>f.type.startsWith('image/'));
-        if(!file)return;
-        e.preventDefault();guard(()=>this.setImage({file}));
+      panel?.addEventListener('paste',e=>{
+        const files=Array.from(e.clipboardData?.files??[]).filter(f=>f.type.startsWith('image/'));
+        if(!files.length)return;
+        e.preventDefault();guard(()=>attach(files.map(file=>({file}))));
       });
       root.querySelector('[data-newspaper-select]')?.addEventListener('change',e=>{if(e.target.value)guard(()=>this.addLink(e.target.value));});
-      root.querySelector('[data-uuid-form]')?.addEventListener('submit',e=>{e.preventDefault();guard(()=>this.addLink(String(new FormData(e.target).get('uuid'))));});
     }
   }
   app=new Calendar();
@@ -275,6 +409,7 @@ Hooks.once('ready',async()=>{
   if(game.user.isGM&&(!game.users.activeGM||game.users.activeGM.id===game.user.id)){
     try{await migrateLegacy(game);await timelines.initialize();await records.provision();}catch(error){ready=false;ui.notifications.error('Calendário: '+error.message);}
   }
+  readers=readersNow();
   lastNotice=activeId()+':'+clock.getCurrentDate().absoluteDay;
   updateCompanion();guard(()=>daylight.sync());Hooks.callAll(ID+':ready',descriptor);Hooks.callAll('quedaco:register',descriptor);
 });
@@ -294,4 +429,15 @@ Hooks.on('preDeleteJournalEntryPage',page=>{
 Hooks.on('preDeleteJournalEntry',journal=>{
   if(records?.bookOwner(journal.id)){ui.notifications.warn('Diário protegido. Use a lixeira do calendário para retirar anotações.');return false;}
 });
+const isActiveGM=()=>game.user.isGM&&game.users.activeGM?.id===game.user.id;
+// Trocar de personagem ou de idiomas muda quem consegue ler cada anotação.
+let readers;
+const readersNow=()=>JSON.stringify(Array.from(game.users).map(user=>{const actor=activeActor(user);return [user.id,actor?.id,languageSkills(actor)];}));
+function checkReaders(){
+  if(!records)return;
+  const now=readersNow();if(now===readers)return;readers=now;
+  if(isActiveGM())guard(()=>records.refreshReaders());
+  refresh();
+}
+for(const hook of ['updateUser','updateActor','createItem','updateItem','deleteItem','createActiveEffect','updateActiveEffect','deleteActiveEffect'])Hooks.on(hook,checkReaders);
 Hooks.on('createUser',()=>{if(game.user.isGM&&game.users.activeGM?.id===game.user.id)guard(()=>records.provision());});

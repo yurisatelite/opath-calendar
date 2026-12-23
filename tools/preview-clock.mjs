@@ -2,9 +2,10 @@ import {createServer} from 'node:http';
 import {readFile,mkdir} from 'node:fs/promises';
 import {resolve,extname} from 'node:path';
 import {createRequire} from 'node:module';
+import {fileURLToPath} from 'node:url';
 const require=createRequire(import.meta.url);
 const {chromium}=require(process.env.QUEDACO_PLAYWRIGHT_DIR??'playwright');
-const root=resolve(new URL('..',import.meta.url).pathname.replace(/^\/(\w:)/,'$1'));
+const root=resolve(fileURLToPath(new URL('..',import.meta.url)));
 const server=createServer(async(req,res)=>{
   try{
     const pathname=new URL(req.url,'http://localhost').pathname.replace('/modules/quedaco-calendario/','/');
@@ -16,7 +17,7 @@ const server=createServer(async(req,res)=>{
 });
 await new Promise(done=>server.listen(0,'127.0.0.1',done));
 const base='http://127.0.0.1:'+server.address().port;
-const browser=await chromium.launch({headless:true});
+const browser=await chromium.launch({headless:true,executablePath:process.env.QUEDACO_CHROME||undefined});
 try{
   const page=await browser.newPage({viewport:{width:375,height:650}}),errors=[];
   page.on('pageerror',e=>errors.push(e.message));

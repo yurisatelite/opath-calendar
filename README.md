@@ -1,13 +1,17 @@
-# QUEDAÇO - Calendário — 0.4.2
+# QUEDAÇO - Calendário — 0.6.0
 
-### Novidades da versão 0.4.2
+### Como usar
 
-Revisão responsiva de calendário, diário, formulários e relógio, mantendo Foundry 13.
-O Calendário é a tela principal, com botão próprio para **Meu diário** e atalho
-secundário para o **Jornal da Queda**, somente quando a integração estiver disponível.
-As quatro estações aparecem em uma faixa com a estação atual, dia e progresso dos
-120 dias, sem mudar a contagem existente. O Anel lunar cobre duas estações e o
-solar cobre as quatro. As trocas das cortes continuam nas datas já registradas.
+- **Ciclo** mostra 15 dias grandes, com os títulos das anotações. **Anel** mostra o
+  ano inteiro e marca os dias anotados. Clique num dia para abrir tudo dele.
+- **Lunar / Solar** troca a contagem só na sua janela.
+- Para anotar, clique no dia, escreva o título e aperte Enter. **Texto e imagens**
+  abre a escrita completa. Imagens podem ser arrastadas para o painel ou para o dia.
+- Textos longos abrem em páginas, uma anotação por vez.
+- **Mais** reúne Meu diário, Registros do Calendário, Jornal da Queda e filtros.
+
+### Relógio e visibilidade do tempo
+
 Na **engrenagem do topo direito**, a Mestra acessa relógio/iluminação e
 **Ocultar/Revelar data e hora aos jogadores**. Não são mais abas concorrentes.
 A opção também aparece nas configurações como **Mostrar data e hora aos jogadores**.
@@ -22,9 +26,7 @@ regressão de layout e as interações do relógio; requer Playwright disponíve
 `QUEDACO_PLAYWRIGHT_DIR` apontando para a instalação. As capturas ficam em
 `../output/calendar-layout/`.
 
-Clima diário, FXMaster e a apresentação detalhada das estações por anel estão no
-planejamento e não fazem parte desta versão. A faixa atual destaca a estação da
-campanha e seu progresso, preservando a contagem lunar de 240 dias e solar de 480.
+Clima diário e FXMaster estão no planejamento e não fazem parte desta versão.
 
 Calendário, relógio nativo e diário de campanha para Foundry VTT 13. **SmallTime é opcional**.
 Integrações opcionais com **QUEDAÇO principal**, **QUEDAÇO - Jornal da Queda** e
@@ -52,10 +54,8 @@ O painel reúne data, duas luas e relógio nativo, sem ocupar uma coluna lateral
 Evita os retângulos visíveis de Nexus, jogadores, controles e janelas; pode ser
 arrastado por ⠿, com posição manual respeitada até os limites da tela, salva por usuário/navegador. ↺ retoma o posicionamento
 automático. Se não houver espaço para o painel completo, recolhe para um atalho.
-Filtros ficam recolhidos, e horário/iluminação têm aba própria. Histórico e viagem
-no tempo ficam em uma seção recolhida do painel do dia.
-No calendário, apenas o dia atual recebe contorno; feriados têm uma barra branca
-de 3 pixels na base, sem fundo ou texto vermelho. A seleção de consulta usa apenas fundo destacado.
+Filtros ficam em **Mais**. Horário, iluminação, linha do tempo e viagem no tempo
+ficam na engrenagem da Mestra.
 
 ## Calendário
 - Lunar: 16 ciclos de 15 dias / 240 dias. Solar: 32 ciclos / 480 dias.
@@ -65,10 +65,9 @@ de 3 pixels na base, sem fundo ou texto vermelho. A seleção de consulta usa ap
   SmallTime. Passe o cursor para ver o nome e a fase de cada lua; a ausência é
   representada por contorno pontilhado. São indicadores lunares, sem cálculo
   automático de altura/horário da maré.
-- Feriados destacados. Clique no dia para ver a caixa à direita,
-  com títulos clicáveis, feriados e **Abrir todas as anotações do dia**.
-- O papelzinho indica anotações visíveis para aquela pessoa. Registros privados de
-  outra pessoa não revelam títulos, quantidade ou marcadores.
+- Feriados aparecem no dia. Clique para ler a descrição junto com as anotações.
+- Dias com anotação liberada ficam preenchidos no Anel; anotação não liberada tem
+  contorno tracejado e mostra só quem anotou.
 - Os filtros de localidade, clima e autor atuam nas anotações visíveis.
 - Somente a Mestra define data, hora e linha do tempo. **Definir como dia atual**
   usa o dia selecionado e mantém a hora atual.
@@ -107,27 +106,32 @@ nem ajustam automaticamente a escuridão noturna nesta versão.
 Cada jogador recebe um Journal particular, com páginas para seus registros.
 A Mestra acessa os registros; os outros jogadores só acessam versões compartilhadas.
 
-Clique **Escrever neste dia**, escolha título, localidade, clima e texto. É possível
-anexar imagem pelo seletor de arquivos, arrastar Journals/páginas/Items ou informar
-um UUID. A página do Journal também mostra a data. Use **Voltar ao calendário** para
-consultar outros dias; o rascunho é conservado quando o relógio atualiza a janela.
+Clique no dia e anote. A escrita completa aceita até 8 imagens (arrastar, colar ou
+escolher), localidade, clima, repetição e referências a Journals, páginas e Items.
+O rascunho é conservado quando o relógio atualiza a janela.
+
+Idiomas: só escreve num idioma quem tem *Dialogar*; só lê quem tem *Interpretar*
+(regras do QUEDAÇO). Uma anotação pública noutro idioma aparece para todos, com
+título e texto embaralhados para quem não entende; as imagens continuam visíveis.
+A Mestra lê tudo. O registro é assinado pelo personagem ativo do jogador. O Foundry
+envia os dados dos jornais a todos os clientes: isto vale na tela, não contra quem
+inspeciona o navegador.
 
 Visibilidades:
 - **Só eu e a Mestra**: privado.
 - **Jogadores escolhidos**: leitura para as pessoas marcadas.
-- **Todos os jogadores**: público, com indicador no dia.
+- **Todos**: público, com indicador no dia.
 
 Para despublicar, escolha **Só eu e a Mestra** e salve. Editores e compartilhamento
 usam as permissões nativas dos Journals. A Mestra precisa estar conectada para
 publicar, despublicar ou atualizar uma publicação. Rascunhos privados podem ser
 salvos sem a Mestra se o diário já foi preparado.
 
-A leitura coletiva é uma “edição do dia”, reunindo os registros acessíveis e os
-feriados. Compartilhar uma referência não concede acesso ao documento referenciado.
+Compartilhar uma referência não concede acesso ao documento referenciado.
 
 ## Proteção contra exclusão acidental
-A ação **Lixeira** exige duas confirmações distintas, retira a publicação e mantém
-o texto. O autor ou a Mestra pode restaurar pela aba **Lixeira / restaurar**.
+A ação **Apagar** exige duas confirmações distintas, retira a publicação e mantém
+o texto. O autor ou a Mestra pode restaurar em **Meu diário → Lixeira**.
 Exclusão direta das páginas gerenciadas e dos diários particulares é bloqueada
 pelos hooks do módulo. Essa proteção exige que o módulo esteja ativo; não substitui
 os backups do mundo. A atualização não apaga os registros 0.1.0.
@@ -136,7 +140,7 @@ os backups do mundo. A atualização não apaga os registros 0.1.0.
 O diário permite anexar o Journal de uma edição já comprada/liberada pelo outro
 módulo, vinculando-a à data e à linha do tempo. A seleção não lista o arquivo
 privado da Mestra e mantém o fluxo de compra/liberação do Jornal da Queda.
-Na “edição do dia”, a referência pode ser aberta pelo título.
+A referência pode ser aberta dentro da anotação.
 
 O botão **Jornal da Queda** abre o módulo original. Também é possível arrastar o
 Item de jornal do inventário ou um Journal autorizado para o registro.
@@ -144,7 +148,7 @@ Não foi criada uma edição comercial automaticamente nem alterado o outro mód
 a edição diária do calendário organiza o log e suas referências.
 
 ## Viagem no tempo
-No formulário **Data e viagem no tempo**, informe um Anel negativo (ex.: -730),
+Na engrenagem da Mestra, em **Data e viagem no tempo**, informe um Anel negativo (ex.: -730),
 Ciclo, dia, hora e nome da missão. Clique **Criar missão nesta data e entrar**.
 
 A campanha principal guarda o seu instante e marco. A missão tem seu próprio
@@ -159,10 +163,10 @@ falhar. Só a Mestra cria e troca linhas do tempo.
 
 ## Históricos privados
 **Importar históricos do livro** cria 13 registros históricos só para a Mestra,
-na linha do tempo ativa, sem duplicar importações. A seção histórica aparece pelo
-Anel lunar correspondente, inclusive no modo solar. Quando o livro só informa o
+na linha do tempo ativa, sem duplicar importações. A lista fica na
+engrenagem da Mestra. Quando o livro só informa o
 Anel, o registro diz **dia e Ciclo não informados**; ele não inventa um dia exato
-nem marca um papelzinho em todos os dias daquele Anel.
+nem marca todos os dias daquele Anel.
 
 Fonte: Livro Básico DIGITAL 1.25, p. 334–336. As descrições são paráfrases curtas.
 A imagem fornecida tem 17 eventos de calendário; seus nomes/dias foram preservados.

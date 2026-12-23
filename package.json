@@ -1,11 +1,11 @@
 {
   "name": "quedaco-calendario",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "private": true,
   "type": "module",
   "scripts": {
     "test": "node --test tests/*.test.mjs",
-    "test:visual": "node tools/preview-layout.mjs && node tools/preview-clock.mjs"
+    "test:visual": "node tools/preview-behavior.mjs && node tools/preview-layout.mjs && node tools/preview-clock.mjs"
   },
   "devDependencies": {
     "handlebars": "^4.7.10"

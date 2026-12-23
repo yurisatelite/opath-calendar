@@ -22,13 +22,15 @@ test('Foundry bootstrap and template render both calendars, GM controls and safe
   let html = template(await f.app._prepareContext());
   assert.ok(!html.includes('class="opath-tabs"'));
   assert.ok(html.includes('class="opath-settings-trigger"'));
-  assert.ok(html.includes('Calendário da campanha'));
+  assert.ok(html.includes('data-view="year"'));assert.ok(html.includes('data-count="solar"'));
   assert.ok(html.includes('class="opath-diary-launch"'));
-  const initialContext=await f.app._prepareContext();
-  assert.equal(initialContext.seasons.length,4);assert.equal(initialContext.seasons.filter(s=>s.active).length,1);
-  assert.equal((html.match(/data-day=/g) ?? []).length, 240);
+  // Um Ciclo tem 15 dias; o Anel lunar, 240 (mais um botão por Ciclo, que abre o primeiro dia).
+  const dayButtons=text=>(text.match(/class="opath-(?:day|mini) [^"]*" data-day=/g)??[]).length;
+  assert.equal(dayButtons(html),15);
   assert.ok(html.includes('Segredo da Mestra'));
-  assert.ok(html.includes('data-date-form'));
+  f.app.view='year';html=template(await f.app._prepareContext());
+  assert.equal(dayButtons(html),240);assert.equal((html.match(/class="opath-cycle-name"/g)??[]).length,16);
+  f.app.view='cycle';f.app.tab='clock';assert.ok(template(await f.app._prepareContext()).includes('data-date-form'));f.app.tab='calendar';
   f.app.newDraft();
   f.app.draft.description='<script>alert(1)</script>';
   const editor=template(await f.app._prepareContext());
@@ -56,8 +58,11 @@ test('Foundry bootstrap and template render both calendars, GM controls and safe
   const before = f.game.time.worldTime;
   await f.game.settings.set('quedaco-calendario','mode','solar');
   html = template(await f.app._prepareContext());
-  assert.equal((html.match(/data-day=/g) ?? []).length, 480);
-  assert.ok(html.includes('volta 2/2'));
+  assert.ok(html.includes('volta 2 de 2'));
+  f.app.view='year';html=template(await f.app._prepareContext());f.app.view='cycle';
+  assert.equal(dayButtons(html),480);
+  // A escolha desta janela não mexe na configuração do mundo.
+  f.app.count='lunar';assert.equal((await f.app._prepareContext()).solar,false);assert.equal(f.values.get('mode'),'solar');f.app.count=null;
   assert.equal(f.game.time.worldTime, before);
   f.game.user=f.game.users.get('alice');
   html = template(await f.app._prepareContext());
@@ -74,7 +79,7 @@ test('Foundry bootstrap and template render both calendars, GM controls and safe
   html=template(await f.app._prepareContext());
   assert.ok(html.includes('data-record-form'));
   assert.ok(html.includes('Jogadores escolhidos'));
-  assert.ok(html.includes('data-action-local="calendar"'));
+  assert.ok(html.includes('class="opath-grid"'),'escrever não tira o calendário da tela');
   assert.equal(f.listeners.get('preDeleteJournalEntry')(f.game.journal.get(f.values.get('diaryBooks').alice)),false);
   let notices=[];ui.notifications.info=message=>notices.push(message);
   const worldHook=f.listeners.get('updateWorldTime');
@@ -88,7 +93,7 @@ test('Foundry bootstrap and template render both calendars, GM controls and safe
   try{
     const values={title:'Rascunho durante o relógio',description:'Texto digitado e ainda não salvo',location:'Alberich',weather:'Chuva',image:'',visibility:'private',repeat:'once'};
     globalThis.FormData=class{get(name){return values[name];}getAll(){return [];}};
-    f.app.element={querySelector:selector=>selector==='[data-record-form]'?{}:null};
+    f.app.element={querySelector:selector=>selector==='[data-record-form]'?{}:null};f.app.skipCapture=false;
     f.game.time.worldTime+=3600;const refreshed=await f.app._prepareContext();
     assert.equal(refreshed.draft.description,values.description);
     assert.equal(refreshed.draft.title,values.title);
@@ -130,10 +135,11 @@ test('Foundry bootstrap and template render both calendars, GM controls and safe
       for(const mode of ['lunar','solar']){
         await f.game.settings.set('quedaco-calendario','mode',mode);
         const c=await f.app._prepareContext();
-        assert.equal(c.seasonDay,((absoluteDay%120)+120)%120+1);
-        assert.equal(c.seasons.filter(s=>s.active).length,1);
-        assert.equal(c.seasons.find(s=>s.active).name,c.current.season);
-        assert.equal(c.seasons.map(s=>s.name).length,new Set(c.seasons.map(s=>s.name)).size);
+        const today=c.weeks.flatMap(w=>w.days).filter(d=>d.state.includes('is-today'));
+        assert.equal(today.length,1);assert.equal(today[0].absoluteDay,absoluteDay);
+        f.app.view='year';const year=await f.app._prepareContext();f.app.view='cycle';
+        const row=year.seasonRows.filter(s=>s.cycles.some(k=>k.days.some(d=>d.absoluteDay===absoluteDay)));
+        assert.equal(row.length,1);assert.equal(row[0].name,c.current.season);
       }
     }
   }

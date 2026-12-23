@@ -10,7 +10,15 @@ export function createRecords(game) {
   const isSource=page => !!bookOwner(page?.parent?.id) && !!page?.flags?.[ID]?.record;
   const isReadable=doc => doc?.testUserPermission?.(game.user,'OBSERVER');
   const generalJournal=() => Array.from(game.journal).find(j=>j.flags[ID]?.generalJournal);
-  const generalPage=sourceUuid => Array.from(generalJournal()?.pages??[]).find(p=>p.flags[ID]?.sourceUuid===sourceUuid);
+  const generalPages=sourceUuid => Array.from(generalJournal()?.pages??[]).filter(p=>p.flags[ID]?.sourceUuid===sourceUuid);
+  const generalPage=sourceUuid => generalPages(sourceUuid)[0];
+  /** A cópia repete o id da página de origem; todas as conexões da Mestra escolhem a mesma e retiram as repetidas. */
+  async function singleCopy(pageUuid,sourceId) {
+    const [keep,...extra]=generalPages(pageUuid).sort((a,b)=>(b.id===sourceId)-(a.id===sourceId)||(a.id<b.id?-1:1));
+    if(extra.length) try {await keep.parent.deleteEmbeddedDocuments('JournalEntryPage',extra.map(p=>p.id));}
+    catch(error) {if(generalPages(pageUuid).length>1) throw error;}
+    return keep;
+  }
   /** Um só jornal para todos; cada página abre apenas para quem o autor liberou. */
   async function ensureGeneral() {
     return generalJournal()??JournalEntry.create({name:GENERAL_NAME,ownership:{default:2},flags:{[ID]:{generalJournal:true}}});
@@ -33,7 +41,7 @@ export function createRecords(game) {
     // Até a 0.4.4 cada registro compartilhado virava um Journal solto: recolhe a cópia, sem apagar.
     for(const old of Array.from(game.journal).filter(j=>j.flags[ID]?.sourceUuid===pageUuid&&!j.flags[ID].retired))
       await old.update({ownership:Object.fromEntries([['default',0],...users().map(u=>[u.id,u.isGM?3:0])]),[`flags.${ID}.retired`]:true});
-    const copy=generalPage(pageUuid);
+    const copy=await singleCopy(pageUuid,page.id);
     // Nota só da Mestra e registro na lixeira ficam fora do jornal geral.
     if(record.archived||author.isGM&&record.visibility==='private') {
       if(copy) await copy.parent.deleteEmbeddedDocuments('JournalEntryPage',[copy.id]);
@@ -42,8 +50,15 @@ export function createRecords(game) {
     const ownership=recordOwnership(record,users());
     if(!author.isGM) ownership[author.id]=2;
     const content=`<p><em>Anotado por ${escapeHTML(author.name)}</em></p>${page.text.content}`,shared={...record,authorId:author.id};
-    if(copy) await copy.update({name:record.title,ownership,sort:record.absoluteDay,'text.content':content,[`flags.${ID}.record`]:shared});
-    else await (await ensureGeneral()).createEmbeddedDocuments('JournalEntryPage',[{name:record.title,type:'text',sort:record.absoluteDay,ownership,text:{content,format:1},flags:{[ID]:{sourceUuid:pageUuid,record:shared}}}]);
+    const refreshCopy=doc=>doc.update({name:record.title,ownership,sort:record.absoluteDay,'text.content':content,[`flags.${ID}.record`]:shared});
+    if(copy) await refreshCopy(copy);
+    else try {await (await ensureGeneral()).createEmbeddedDocuments('JournalEntryPage',[{_id:page.id,name:record.title,type:'text',sort:record.absoluteDay,ownership,text:{content,format:1},flags:{[ID]:{sourceUuid:pageUuid,record:shared}}}],{keepId:true});}
+    catch(error) {
+      // Outra conexão da Mestra criou a mesma cópia primeiro.
+      const created=generalPage(pageUuid);
+      if(!created) throw error;
+      await refreshCopy(created);
+    }
     return {ok:true,revision:record.revision};
   }
   function schedule(pageUuid) {

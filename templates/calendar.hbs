@@ -51,7 +51,8 @@
       <h4>Anexos e referências</h4><p class="opath-muted">Arraste um Journal, página ou Item para este editor. Os links respeitam as permissões originais.</p>
       {{#each draft.links}}<div class="opath-attached"><span>{{label}}</span><button type="button" data-remove-link="{{uuid}}">Remover referência</button></div>{{/each}}
       {{#if newspaperActive}}<label>Edição do Jornal da Queda<select data-newspaper-select><option value="">Escolher edição já acessível</option>{{#each newspapers}}<option value="{{uuid}}">{{label}}</option>{{/each}}</select></label>{{/if}}
-      <button type="submit">Salvar registro e visibilidade</button><p class="opath-muted">Enquanto não for liberado, os outros veem só que você anotou neste dia. Para recolher, escolha “Só eu e a Mestra” e salve. A Mestra deve estar conectada para atualizar o compartilhamento.</p>
+      <p class="opath-muted">Enquanto não for liberado, os outros veem só que você anotou neste dia. Para recolher, escolha “Só eu e a Mestra” e salve. A Mestra deve estar conectada para atualizar o compartilhamento.</p>
+      <div class="opath-save-bar"><button type="submit"><i class="fas fa-floppy-disk" aria-hidden="true"></i> Salvar anotação</button></div>
     </form><form data-uuid-form class="opath-form"><label>UUID de um Journal ou Item<input name="uuid" required placeholder="JournalEntry.…"></label><button type="submit">Anexar referência</button></form>
     {{else}}<p>Selecione um registro para editar ou escreva uma nova anotação na data escolhida.</p>{{/if}}</div></div>
   {{/if}}

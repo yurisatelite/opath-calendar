@@ -211,6 +211,9 @@
 .opath-calendar .opath-checkbox span { min-width: 0; }
 .opath-calendar .opath-editor .opath-form:first-child { margin-top: 0; border-top: 0; padding-top: 0; }
 .opath-calendar .opath-editor textarea { min-height: 220px; }
+/* Always in sight: the form is taller than the window. */
+.opath-calendar .opath-form > .opath-save-bar { position: sticky; bottom: 0; z-index: 2; width: 100%; padding: 12px 0; border-top: 1px solid var(--opath-line); background: var(--qd-bg, #11151c); }
+.opath-calendar .opath-body .opath-save-bar button { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 36px; border-color: var(--opath-accent); font-weight: 700; }
 .opath-calendar .opath-attached { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: start; }
 .opath-calendar .opath-attached > span { overflow-wrap: anywhere; }
 .opath-calendar .opath-day-edition { display: grid; gap: 16px; }

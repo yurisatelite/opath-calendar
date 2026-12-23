@@ -231,8 +231,8 @@ Hooks.once('ready',async()=>{
         });
       });
       const editor=root.querySelector('[data-record-form]');
-      editor?.addEventListener('submit',e=>{e.preventDefault();this.captureDraft();guard(async()=>{
-        const uuid=await records.save(this.draft,this.draft.uuid);
+      editor?.addEventListener('submit',e=>{e.preventDefault();if(this.saving)return;this.captureDraft();this.saving=true;guard(async()=>{
+        const uuid=await records.save(this.draft,this.draft.uuid).finally(()=>{this.saving=false;});
         const day=this.draft.absoluteDay;this.draft=null;this.tab='calendar';this.selectedDay=day;ui.notifications.info('Registro salvo no jornal do calendário.');refresh();return uuid;
       });});
       editor?.addEventListener('dragover',e=>e.preventDefault());

@@ -11,7 +11,7 @@ export function mockWorld() {
     getFlag(scope,key){return this.flags[scope]?.[key];}
     testUserPermission(user,level){const permission={NONE:0,LIMITED:1,OBSERVER:2,OWNER:3}[level]??level;const levelOf=doc=>{const value=doc.ownership[user.id]??doc.ownership.default??(doc.parent?-1:0);return value===-1&&doc.parent?levelOf(doc.parent):value;};return user.isGM||levelOf(this)>=permission;}
     async update(data){for(const [key,value]of Object.entries(data)){const path=key.split('.');let target=this;for(const part of path.slice(0,-1)){target[part]??={};target=target[part];}target[path.at(-1)]=structuredClone(value);}return this;}
-    async createEmbeddedDocuments(type,sources){const docs=sources.map(source=>new Doc(source,this));this.pages.push(...docs);return docs;}
+    async createEmbeddedDocuments(type,sources){if(sources.some(s=>s._id&&this.pages.get(s._id)))throw new Error('already exists');const docs=sources.map(source=>new Doc(source,this));this.pages.push(...docs);return docs;}
     async deleteEmbeddedDocuments(type,ids){for(const id of ids){const index=this.pages.findIndex(p=>p.id===id);registry.delete(this.pages[index].uuid);this.pages.splice(index,1);}}
   }
   const create=async data=>{const doc=new Doc(data);game.journal.push(doc);return doc;};

@@ -78,3 +78,17 @@ test('arrastar reconhece arquivo, imagem do navegador, imagem do Foundry e docum
   assert.deepEqual(drop({'text/plain':'{"type":"Item","uuid":"Item.x"}'}),{uuid:'Item.x'});
   assert.deepEqual(drop({'text/plain':'texto qualquer'}),{});
 });
+test('a Mestra conectada em dois lugares não duplica a anotação, e cópias antigas são recolhidas',async()=>{
+  const f=await setup();const second=createRecords(f.game);
+  f.as('alice');const uuid=await f.service.save(note({visibility:'public'}));
+  const general=f.general()[0],copy=general.pages[0];
+  f.as('gm');await general.deleteEmbeddedDocuments('JournalEntryPage',[copy.id]);
+  await Promise.all([f.service.sync(uuid),second.sync(uuid)]);
+  assert.equal(general.pages.length,1);
+  // Cópia repetida deixada pela 0.5.0: recolher precisa fechar tudo.
+  await general.createEmbeddedDocuments('JournalEntryPage',[{name:'A praça',type:'text',ownership:{default:2},text:{content:'repetida',format:1},flags:structuredClone(general.pages[0].flags)}]);
+  assert.equal(general.pages.length,2);
+  f.as('alice');await f.service.release(uuid,false);
+  assert.equal(general.pages.length,1);
+  f.as('bob');assert.equal(f.service.list().length,0);
+});
